@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\AdminMiddleware;
@@ -42,15 +44,17 @@ Route::middleware(['auth', AdminMiddleware::class])->group(function () {
 Route::middleware(['auth', AdminMiddleware::class])
     ->prefix('admin')
     ->name('admin.')
+    ->whereNumber('id')
     ->group(function () {
 
         Route::get('/', function () {
             return view('admin.home');
         })->name('home');
 
-        Route::get('/dashboard', function () {
-            return view('admin.dashboard');
-        })->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports');
+        Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 
         Route::get('/menus', [MenuController::class, 'index'])->name('menus');
         Route::get('/menus/create', [MenuController::class, 'create'])->name('menus.create');

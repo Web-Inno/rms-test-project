@@ -17,11 +17,122 @@
 
 @layer components {
     .admin-home-bg {
-        background-color: #ffffff;
+        background-color: #fafaf9;
         background-image:
-            radial-gradient(60rem 60rem at 8% -10%, rgba(139, 92, 246, 0.10), transparent 60%),
-            radial-gradient(50rem 50rem at 100% 0%, rgba(59, 130, 246, 0.08), transparent 55%),
-            radial-gradient(55rem 55rem at 95% 100%, rgba(249, 115, 22, 0.10), transparent 55%),
-            radial-gradient(50rem 50rem at 0% 100%, rgba(16, 185, 129, 0.09), transparent 55%);
+            radial-gradient(60rem 60rem at 8% -10%, rgba(249, 115, 22, 0.12), transparent 60%),
+            radial-gradient(50rem 50rem at 100% 0%, rgba(245, 158, 11, 0.09), transparent 55%),
+            radial-gradient(55rem 55rem at 95% 100%, rgba(234, 88, 12, 0.10), transparent 55%),
+            radial-gradient(50rem 50rem at 0% 100%, rgba(16, 185, 129, 0.08), transparent 55%);
+    }
+
+    .dark .admin-home-bg {
+        background-color: #0c0a09;
+        background-image:
+            radial-gradient(60rem 60rem at 8% -10%, rgba(249, 115, 22, 0.20), transparent 60%),
+            radial-gradient(50rem 50rem at 100% 0%, rgba(245, 158, 11, 0.14), transparent 55%),
+            radial-gradient(55rem 55rem at 95% 100%, rgba(234, 88, 12, 0.16), transparent 55%),
+            radial-gradient(50rem 50rem at 0% 100%, rgba(16, 185, 129, 0.10), transparent 55%);
+    }
+
+    .admin-glass-bg {
+        background-color: #fafaf9;
+        background-attachment: fixed;
+        background-image:
+            radial-gradient(48rem 48rem at 12% 8%, rgba(249, 115, 22, 0.13), transparent 60%),
+            radial-gradient(42rem 42rem at 92% 14%, rgba(245, 158, 11, 0.10), transparent 58%),
+            radial-gradient(45rem 45rem at 80% 90%, rgba(16, 185, 129, 0.08), transparent 60%);
+    }
+
+    .dark .admin-glass-bg {
+        background-color: #0c0a09;
+        background-attachment: fixed;
+        background-image:
+            radial-gradient(48rem 48rem at 12% 8%, rgba(249, 115, 22, 0.22), transparent 60%),
+            radial-gradient(42rem 42rem at 92% 14%, rgba(245, 158, 11, 0.14), transparent 58%),
+            radial-gradient(45rem 45rem at 80% 90%, rgba(120, 53, 15, 0.20), transparent 60%);
+    }
+
+    .admin-glass-card {
+        @apply rounded-2xl border border-white/75 bg-white/75 shadow-lg shadow-stone-200/50 backdrop-blur-xl transition-colors dark:border-stone-800/80 dark:bg-stone-900/70 dark:shadow-black/40;
+    }
+
+    .admin-glass-subcard {
+        @apply rounded-xl border border-stone-200/70 bg-white/60 backdrop-blur-md dark:border-stone-700/60 dark:bg-stone-800/60;
+    }
+
+    .admin-glass-sidebar {
+        @apply border-r border-orange-400/30 bg-gradient-to-b from-orange-500/95 to-orange-600/90 backdrop-blur-xl dark:border-stone-800/80 dark:from-stone-900/90 dark:to-stone-950/90;
+    }
+
+    .admin-table-head {
+        @apply border-b border-stone-200/70 bg-stone-50/75 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:border-stone-700/60 dark:bg-stone-800/60 dark:text-stone-400;
+    }
+
+    .admin-table-body {
+        @apply divide-y divide-stone-200/60 dark:divide-stone-800;
+    }
+
+    .admin-table-row {
+        @apply transition-colors hover:bg-white/65 dark:hover:bg-stone-800/45;
+    }
+
+    .admin-btn {
+        @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500/40;
+    }
+
+    .admin-btn-neutral {
+        @apply admin-btn border-stone-200/80 bg-white/75 text-stone-700 hover:bg-white hover:text-orange-600 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400;
+    }
+
+    .admin-btn-primary {
+        @apply admin-btn border-transparent bg-orange-500 text-white shadow-sm hover:bg-orange-600;
+    }
+
+    .admin-btn-info {
+        @apply admin-btn border-orange-200/80 bg-orange-50/80 text-orange-700 hover:bg-orange-100 dark:border-orange-900/50 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/60;
+    }
+
+    .admin-btn-danger {
+        @apply admin-btn border-red-200/80 bg-red-50/75 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/60;
+    }
+
+    @media (min-width: 1024px) {
+        html.admin-sidebar-collapsed #admin-sidebar {
+            width: 80px;
+        }
+
+        html.admin-sidebar-collapsed #admin-main {
+            margin-left: 80px;
+        }
+
+        html.admin-sidebar-collapsed .sidebar-label {
+            display: none;
+        }
+
+        html.admin-sidebar-collapsed .sidebar-nav-link {
+            justify-content: center;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+            position: relative;
+        }
+
+        html.admin-sidebar-collapsed .sidebar-badge {
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            min-width: 1rem;
+            height: 1rem;
+            font-size: 9px;
+            padding: 0 4px;
+        }
+
+        html.admin-sidebar-collapsed #sidebar-brand-link {
+            justify-content: center;
+            width: 100%;
+        }
+
+        html.admin-sidebar-collapsed #sidebar-collapse-icon {
+            transform: rotate(180deg);
+        }
     }
 }

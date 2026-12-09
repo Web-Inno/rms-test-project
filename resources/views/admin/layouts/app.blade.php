@@ -7,11 +7,38 @@
 
     <title>@yield('title', 'Admin Panel')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('adminTheme');
+                if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+                if (localStorage.getItem('adminSidebarCollapsed') === 'true') {
+                    document.documentElement.classList.add('admin-sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="w-full min-h-screen bg-white text-slate-800">
+<body class="admin-glass-bg w-full min-h-screen text-stone-800 transition-colors dark:text-stone-100 lg:h-screen lg:overflow-hidden">
+    {{-- Top Progress Bar & Loading Pill --}}
+    <div id="admin-top-progress"
+        class="pointer-events-none fixed left-0 top-0 z-[70] h-1 w-0 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 opacity-0 transition-all duration-300 ease-out"
+        aria-hidden="true"></div>
+
+    <div id="admin-loading-pill"
+        class="pointer-events-none fixed right-4 top-3 z-[70] hidden items-center gap-2 rounded-full border border-white/60 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-md backdrop-blur-xl dark:border-stone-700/70 dark:bg-stone-900/85 dark:text-stone-200"
+        role="status" aria-live="polite">
+        <svg class="h-3.5 w-3.5 animate-spin text-orange-500" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span>Loading...</span>
+    </div>
 
     @if (request()->routeIs('admin.home'))
         {{-- Decorative background only on the admin home screen --}}
@@ -27,7 +54,7 @@
 
     <!-- Main application container -->
     <div class="relative z-10 flex w-full min-h-screen">
-        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : 'bg-white' }}">
+        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : '' }}">
             @unless (request()->routeIs('admin.home'))
                 <!-- Mobile sidebar overlay -->
                 <button id="sidebar-overlay" type="button"
@@ -37,19 +64,24 @@
 
                 <!-- Sidebar -->
                 <aside id="admin-sidebar"
-                class="fixed inset-y-0 left-0 z-50 flex h-screen w-[250px] -translate-x-full flex-col overflow-hidden bg-[#0645f5] text-white shadow-2xl transition-transform duration-300 ease-in-out lg:w-[192px] lg:translate-x-0 lg:shadow-none"
+                class="admin-glass-sidebar fixed inset-y-0 left-0 z-50 flex h-screen w-[256px] -translate-x-full flex-col overflow-hidden text-white shadow-2xl transition-all duration-300 ease-in-out lg:w-[224px] lg:translate-x-0 lg:shadow-none"
                 aria-label="Admin navigation">
 
                 <!-- Sidebar logo and mobile close button -->
-                <div class="flex items-center justify-between px-8 pb-8 pt-9">
-                    <a href="{{ route('home') }}"
+                <div class="flex items-center justify-between border-b border-white/20 px-5 py-5 dark:border-stone-800/80">
+                    <a id="sidebar-brand-link" href="{{ route('home') }}"
                         title="Back to client site"
-                        class="text-[21px] font-semibold tracking-tight text-white transition hover:text-blue-100 focus:outline-none focus:ring-2 focus:ring-white/70 rounded-lg">
-                        RestoMenu
+                        class="flex items-center gap-2.5 rounded-xl px-1 py-1 text-lg font-bold tracking-tight text-white transition hover:text-orange-100 focus:outline-none focus:ring-2 focus:ring-white/70">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm dark:bg-orange-500 dark:text-white">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
+                            </svg>
+                        </span>
+                        <span class="sidebar-label truncate">RestoMenu</span>
                     </a>
 
                     <button id="sidebar-close" type="button"
-                        class="p-2 text-white transition rounded-lg hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
+                        class="p-1.5 text-white/80 transition rounded-lg hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
                         aria-label="Close sidebar">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                             aria-hidden="true">
@@ -59,102 +91,142 @@
                     </button>
                 </div>
 
+                @php
+                    $pendingOrdersCount = \App\Models\Order::where('status', 'pending')->count();
+                    $navGroups = [
+                        'Overview' => [
+                            [
+                                'label' => 'Dashboard',
+                                'route' => 'admin.dashboard',
+                                'active' => 'admin.dashboard',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 19V5m0 14h16" /><path stroke-linecap="round" stroke-linejoin="round" d="m7 15 4-4 3 2 5-6" />',
+                            ],
+                            [
+                                'label' => 'Reports',
+                                'route' => 'admin.reports',
+                                'active' => 'admin.reports*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />',
+                            ],
+                        ],
+                        'Operations' => [
+                            [
+                                'label' => 'Orders',
+                                'route' => 'admin.orders',
+                                'active' => 'admin.orders*',
+                                'badge' => $pendingOrdersCount > 0 ? $pendingOrdersCount : null,
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.4 12.2a2 2 0 002 1.6h9.9a2 2 0 002-1.6L23 8H6" /><circle cx="10" cy="21" r="1" /><circle cx="19" cy="21" r="1" />',
+                            ],
+                            [
+                                'label' => 'Menu',
+                                'route' => 'admin.menus',
+                                'active' => 'admin.menus*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1016 0H4z" /><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0116 0M12 4v8m-5-6 2 6m8-6-2 6" />',
+                            ],
+                            [
+                                'label' => 'Categories',
+                                'route' => 'admin.categories',
+                                'active' => 'admin.categories*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />',
+                            ],
+                            [
+                                'label' => 'Tables',
+                                'route' => 'admin.tables',
+                                'active' => 'admin.tables*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />',
+                            ],
+                        ],
+                        'System' => [
+                            [
+                                'label' => 'Users',
+                                'route' => 'admin.users',
+                                'active' => 'admin.users*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M18 9v6m3-3h-6M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0" />',
+                            ],
+                            [
+                                'label' => 'Profile',
+                                'route' => 'profile.edit',
+                                'active' => 'profile.edit',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />',
+                            ],
+                        ],
+                    ];
+                @endphp
+
                 <!-- Sidebar navigation -->
-                <nav class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-5 lg:gap-3 lg:px-4">
-
-                    <!-- Dashboard -->
-                    <a href="{{ route('admin.dashboard') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.dashboard') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 19V5m0 14h16" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m7 15 4-4 3 2 5-6" />
-                            <circle cx="7" cy="15" r=".8" fill="currentColor" stroke="none" />
-                            <circle cx="11" cy="11" r=".8" fill="currentColor" stroke="none" />
-                            <circle cx="14" cy="13" r=".8" fill="currentColor" stroke="none" />
-                            <circle cx="19" cy="7" r=".8" fill="currentColor" stroke="none" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Dashboard</span>
-                    </a>
-
-                    <!-- Orders -->
-                    <a href="{{ route('admin.orders') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.orders*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.6" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M3 3h2l2.4 12.2a2 2 0 002 1.6h9.9a2 2 0 002-1.6L23 8H6" />
-                            <circle cx="10" cy="21" r="1" />
-                            <circle cx="19" cy="21" r="1" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Order</span>
-                    </a>
-
-                    <a href="{{ route('admin.menus') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.menus*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M4 12a8 8 0 1016 0H4z" />
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M4 12a8 8 0 0116 0M12 4v8m-5-6 2 6m8-6-2 6" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Menu</span>
-                    </a>
-
-                    <a href="{{ route('admin.categories') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.categories*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Categories</span>
-                    </a>
-
-                    <a href="{{ route('admin.tables') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.tables*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Table</span>
-                    </a>
-
-                    <a href="{{ route('admin.users') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.users*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.7" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v6m3-3h-6M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Users</span>
-                    </a>
+                <nav class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+                    @foreach ($navGroups as $groupLabel => $links)
+                        @php
+                            $groupKey = strtolower($groupLabel);
+                            $hasActiveLink = collect($links)->contains(fn ($item) => request()->routeIs($item['active']));
+                        @endphp
+                        <div data-nav-group="{{ $groupKey }}" data-has-active="{{ $hasActiveLink ? 'true' : 'false' }}">
+                            <button
+                                type="button"
+                                data-nav-group-toggle="{{ $groupKey }}"
+                                aria-expanded="true"
+                                aria-controls="nav-group-{{ $groupKey }}"
+                                class="sidebar-label mb-1.5 flex w-full items-center gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                            >
+                                <span data-nav-group-symbol class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-white/35 bg-white/10 text-[11px] font-bold leading-none dark:border-slate-600 dark:bg-slate-800">+</span>
+                                <span>{{ $groupLabel }}</span>
+                            </button>
+                            <div id="nav-group-{{ $groupKey }}" data-nav-group-list class="ml-2 space-y-1 border-l border-white/20 pl-2 dark:border-slate-700/70">
+                                @foreach ($links as $item)
+                                    @php($isActive = request()->routeIs($item['active']))
+                                    <a href="{{ route($item['route']) }}"
+                                        title="{{ $item['label'] }}"
+                                        aria-current="{{ $isActive ? 'page' : 'false' }}"
+                                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ $isActive ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
+                                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                                            {!! $item['icon'] !!}
+                                        </svg>
+                                        <span class="sidebar-label flex-1 truncate">{{ $item['label'] }}</span>
+                                        @if (!empty($item['badge']))
+                                            <span class="sidebar-badge inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold {{ $isActive ? 'bg-orange-100 text-orange-700 dark:bg-white/20 dark:text-white' : 'bg-white text-orange-600 dark:bg-orange-500 dark:text-white' }}">
+                                                {{ $item['badge'] }}
+                                            </span>
+                                        @endif
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
                 </nav>
 
-                <a href="{{ route('admin.home') }}"
-                    class="mx-3 mb-5 mt-auto flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
-                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
-                    </svg>
-                    <span class="whitespace-nowrap text-[15px]">Home</span>
-                </a>
+                <div class="border-t border-white/20 p-3 space-y-1 dark:border-stone-800/80">
+                    <a href="{{ route('admin.home') }}"
+                        title="Admin Home"
+                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
+                        </svg>
+                        <span class="sidebar-label truncate">Admin Home</span>
+                    </a>
+                    <a href="{{ route('home') }}"
+                        title="Client Menu Site"
+                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white">
+                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 10v9a2 2 0 002 2h9" />
+                        </svg>
+                        <span class="sidebar-label truncate">Client Menu Site</span>
+                    </a>
+                </div>
                 </aside>
             @endunless
 
             <!-- Main content -->
-            <main class="flex min-w-0 flex-1 flex-col {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[192px]' }}">
+            <main id="admin-main" class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out lg:h-screen lg:overflow-y-auto {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[224px]' }}">
 
                 <!-- Top navbar -->
                 <header
-                    class="relative flex items-center justify-between gap-3 px-4 py-5 border-b border-slate-100 sm:px-8 lg:border-none lg:px-8 lg:pt-8">
+                    class="relative mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/70 px-4 py-4 shadow-sm backdrop-blur-xl dark:border-stone-800/80 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
 
                     <!-- Hamburger and page heading -->
                     <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
                         @unless (request()->routeIs('admin.home'))
                             <button id="sidebar-toggle" type="button"
-                                class="flex items-center justify-center text-gray-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:hidden"
+                                class="flex items-center justify-center text-stone-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-stone-200/60 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 lg:hidden"
                                 aria-label="Open sidebar" aria-expanded="false" aria-controls="admin-sidebar">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                     aria-hidden="true">
@@ -162,15 +234,23 @@
                                         d="M4 6h16M4 12h16M4 18h16" />
                                 </svg>
                             </button>
+
+                            <button id="sidebar-collapse-toggle" type="button"
+                                class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200/80 bg-white/75 text-stone-600 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700/70 dark:bg-stone-800/75 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-orange-400 lg:inline-flex"
+                                aria-label="Toggle sidebar" aria-controls="admin-sidebar" title="Expand / Collapse sidebar">
+                                <svg id="sidebar-collapse-icon" class="h-4 w-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
                         @endunless
 
                         <div class="min-w-0">
-                            <h1 class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-slate-800 sm:text-3xl' : 'text-xl font-bold truncate text-slate-800 sm:text-2xl' }}">
+                            <h1 class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-stone-800 dark:text-stone-100 sm:text-3xl' : 'text-xl font-bold truncate text-stone-800 dark:text-stone-100 sm:text-2xl' }}">
                                 @yield('page-title', 'Dashboard')
                             </h1>
                             @php($pageSubtitle = trim($__env->yieldContent('page-subtitle', request()->routeIs('admin.home') ? '' : 'Welcome back')))
                             @if ($pageSubtitle !== '')
-                                <p class="mt-1 truncate text-xs text-slate-500 sm:text-sm">
+                                <p class="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400 sm:text-sm">
                                     {{ $pageSubtitle }}
                                 </p>
                             @endif
@@ -178,18 +258,36 @@
                     </div>
 
                     <!-- Navbar actions -->
-                    <div class="ml-auto flex shrink-0 items-center gap-4">
+                    <div class="ml-auto flex shrink-0 items-center gap-3">
+                        <button
+                            type="button"
+                            id="admin-theme-toggle"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200/80 bg-white/75 text-stone-600 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700/70 dark:bg-stone-800/75 dark:text-amber-400 dark:hover:bg-stone-800"
+                            aria-label="Toggle dark mode"
+                            title="Toggle Light / Dark Mode"
+                        >
+                            {{-- Sun (shown in dark mode) --}}
+                            <svg id="theme-icon-sun" class="hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4" />
+                                <path stroke-linecap="round" d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.36-6.36-1.41 1.41M8.05 15.95l-1.41 1.41m12.72 0-1.41-1.41M8.05 8.05 6.64 6.64" />
+                            </svg>
+                            {{-- Moon (shown in light mode) --}}
+                            <svg id="theme-icon-moon" class="h-4 w-4 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                            </svg>
+                        </button>
+
                         <a href="{{ route('profile.edit') }}"
-                            class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition hover:text-blue-600 sm:text-sm">
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200/70 bg-white/65 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-white hover:text-orange-600 dark:border-stone-700/70 dark:bg-stone-800/65 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400 sm:text-sm">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />
                             </svg>
-                            <span>{{ Auth::user()?->name ?? 'Profile' }}</span>
+                            <span class="hidden sm:inline">{{ Auth::user()?->name ?? 'Profile' }}</span>
                         </a>
-                        <form method="POST" action="{{ route('logout') }}" class="ml-1">
+                        <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit"
-                                class="text-xs font-medium text-red-500 transition hover:text-red-700 sm:text-sm">
+                                class="rounded-xl border border-red-200/70 bg-red-50/70 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/50 sm:text-sm">
                                 Logout
                             </button>
                         </form>
@@ -261,6 +359,165 @@
                 }
             });
         });
+
+        // Admin top progress bar and form loading state
+        (function() {
+            const progressBar = document.getElementById('admin-top-progress');
+            const loadingPill = document.getElementById('admin-loading-pill');
+            let progressTimer = null;
+
+            function startProgress(showPill = true) {
+                if (!progressBar) return;
+                if (progressTimer) window.clearTimeout(progressTimer);
+                progressBar.style.width = '0%';
+                progressBar.classList.remove('opacity-0');
+                progressBar.classList.add('opacity-100');
+
+                window.requestAnimationFrame(() => {
+                    progressBar.style.width = '45%';
+                });
+                progressTimer = window.setTimeout(() => {
+                    progressBar.style.width = '82%';
+                }, 220);
+
+                if (showPill && loadingPill) {
+                    loadingPill.classList.remove('hidden');
+                    loadingPill.classList.add('inline-flex');
+                }
+            }
+
+            function resetProgress() {
+                if (progressTimer) window.clearTimeout(progressTimer);
+                if (progressBar) {
+                    progressBar.style.width = '100%';
+                    window.setTimeout(() => {
+                        progressBar.classList.remove('opacity-100');
+                        progressBar.classList.add('opacity-0');
+                        progressBar.style.width = '0%';
+                    }, 180);
+                }
+                if (loadingPill) {
+                    loadingPill.classList.add('hidden');
+                    loadingPill.classList.remove('inline-flex');
+                }
+                document.querySelectorAll('button[data-loading-disabled="true"]').forEach((btn) => {
+                    btn.disabled = false;
+                    if (btn.dataset.originalHtml) {
+                        btn.innerHTML = btn.dataset.originalHtml;
+                    }
+                    delete btn.dataset.loadingDisabled;
+                });
+            }
+
+            document.addEventListener('click', (event) => {
+                const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+                if (!link) return;
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                if (link.target === '_blank' || link.hasAttribute('download')) return;
+
+                const href = link.getAttribute('href') || '';
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (href.includes('/export') || href.endsWith('/qr')) return;
+
+                startProgress(true);
+            });
+
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+
+                startProgress(true);
+
+                const submitter = event.submitter instanceof HTMLElement
+                    ? event.submitter
+                    : form.querySelector('button[type="submit"]');
+
+                if (submitter && submitter instanceof HTMLButtonElement && !submitter.disabled) {
+                    submitter.dataset.originalHtml = submitter.innerHTML;
+                    submitter.dataset.loadingDisabled = 'true';
+                    submitter.disabled = true;
+                    if (!submitter.querySelector('svg')) {
+                        submitter.textContent = 'Processing...';
+                    }
+                }
+            });
+
+            window.addEventListener('pageshow', resetProgress);
+        })();
+
+        // Light / Dark theme toggle
+        (function() {
+            const toggleBtn = document.getElementById('admin-theme-toggle');
+            if (!toggleBtn) return;
+
+            toggleBtn.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                try {
+                    localStorage.setItem('adminTheme', isDark ? 'dark' : 'light');
+                } catch (e) {}
+            });
+        })();
+
+        // Desktop sidebar expand / collapse toggle
+        (function() {
+            const collapseBtn = document.getElementById('sidebar-collapse-toggle');
+            if (!collapseBtn) return;
+
+            const syncAria = () => {
+                const collapsed = document.documentElement.classList.contains('admin-sidebar-collapsed');
+                collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            };
+            syncAria();
+
+            collapseBtn.addEventListener('click', () => {
+                const collapsed = document.documentElement.classList.toggle('admin-sidebar-collapsed');
+                syncAria();
+                try {
+                    localStorage.setItem('adminSidebarCollapsed', collapsed ? 'true' : 'false');
+                } catch (e) {}
+            });
+        })();
+
+        // Collapsible sidebar nav groups (+ / -)
+        (function() {
+            const STORAGE_KEY = 'adminCollapsedNavGroups';
+            let collapsedGroups = {};
+            try {
+                collapsedGroups = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+            } catch (e) {
+                collapsedGroups = {};
+            }
+
+            document.querySelectorAll('[data-nav-group]').forEach((groupEl) => {
+                const key = groupEl.dataset.navGroup;
+                const toggleBtn = groupEl.querySelector('[data-nav-group-toggle]');
+                const listEl = groupEl.querySelector('[data-nav-group-list]');
+                const symbolEl = groupEl.querySelector('[data-nav-group-symbol]');
+                const hasActive = groupEl.dataset.hasActive === 'true';
+
+                if (!toggleBtn || !listEl || !symbolEl) return;
+
+                const applyState = (isCollapsed) => {
+                    listEl.classList.toggle('hidden', isCollapsed);
+                    toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+                    symbolEl.textContent = isCollapsed ? '+' : '-';
+                };
+
+                const initialCollapsed = hasActive
+                    ? false
+                    : (Object.prototype.hasOwnProperty.call(collapsedGroups, key) ? Boolean(collapsedGroups[key]) : true);
+                applyState(initialCollapsed);
+
+                toggleBtn.addEventListener('click', () => {
+                    const nextCollapsed = !listEl.classList.contains('hidden');
+                    applyState(nextCollapsed);
+                    collapsedGroups[key] = nextCollapsed;
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(collapsedGroups));
+                    } catch (e) {}
+                });
+            });
+        })();
     </script>
 
 </body>

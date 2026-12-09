@@ -1,4 +1,3 @@
-
 @extends('admin.layouts.app')
 
 @section('title', 'Analytics Dashboard')
@@ -6,148 +5,267 @@
 @section('page-subtitle', 'Order and menu analytics')
 
 @section('content')
-    {{-- KPI cards — replace the placeholder values with live analytics. --}}
+    {{-- Live KPI cards --}}
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="rounded-xl border border-slate-200 bg-white p-5">
-            <p class="text-sm text-slate-500">Revenue today</p>
-            <p class="mt-2 text-2xl font-semibold text-slate-800">—</p>
-            <p class="mt-1 text-xs text-slate-400">Placeholder · sales data</p>
+        <div class="admin-glass-card p-5">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Revenue today</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">${{ number_format($revenueToday, 2) }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Excludes cancelled orders</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-5">
-            <p class="text-sm text-slate-500">Orders today</p>
-            <p class="mt-2 text-2xl font-semibold text-slate-800">—</p>
-            <p class="mt-1 text-xs text-slate-400">Placeholder · order data</p>
+        <div class="admin-glass-card p-5">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Orders today</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $ordersToday }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed today</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-5">
-            <p class="text-sm text-slate-500">Active tables</p>
-            <p class="mt-2 text-2xl font-semibold text-slate-800">—</p>
-            <p class="mt-1 text-xs text-slate-400">Placeholder · table data</p>
+        <div class="admin-glass-card p-5">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Occupied tables</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $occupiedTables }} <span class="text-sm font-normal text-slate-400">/ {{ $totalTables }}</span></p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Currently in use</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-5">
-            <p class="text-sm text-slate-500">Menu items</p>
-            <p class="mt-2 text-2xl font-semibold text-slate-800">—</p>
-            <p class="mt-1 text-xs text-slate-400">Placeholder · menu data</p>
+        <div class="admin-glass-card p-5">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Menu items</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $menuItemsCount }}</p>
+            <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">{{ $availableMenusCount }} available</p>
         </div>
     </div>
 
     <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-semibold">Order analytics</h2>
-            <p class="mt-2 text-sm text-slate-600">Order volume, status breakdown, and sales totals will appear here.</p>
-            <div class="mt-5 grid grid-cols-2 gap-4">
-                <div class="rounded-lg border border-slate-200 p-4"><p class="text-sm">Total orders</p><p class="mt-2 text-2xl">—</p></div>
-                <div class="rounded-lg border border-slate-200 p-4"><p class="text-sm">Sales total</p><p class="mt-2 text-2xl">—</p></div>
-            </div>
-            <div class="mt-5 min-h-40 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">Order chart placeholder</div>
-        </section>
-
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-semibold">Menu analytics</h2>
-            <p class="mt-2 text-sm text-slate-600">Menu item counts, availability, and popular items will appear here.</p>
-            <div class="mt-5 grid grid-cols-2 gap-4">
-                <div class="rounded-lg border border-slate-200 p-4"><p class="text-sm">Menu items</p><p class="mt-2 text-2xl">—</p></div>
-                <div class="rounded-lg border border-slate-200 p-4"><p class="text-sm">Available items</p><p class="mt-2 text-2xl">—</p></div>
-            </div>
-            <div class="mt-5 min-h-40 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">Menu chart placeholder</div>
-        </section>
-
-        {{-- Most popular menu — replace skeleton rows with live best-sellers. --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
+        {{-- Order analytics + 7-day bar chart --}}
+        <section class="admin-glass-card p-6">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-lg font-semibold">Most popular menu</h2>
-                    <p class="mt-2 text-sm text-slate-600">Best-selling items by order volume.</p>
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Order analytics</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Last 7 days revenue &amp; order volume.</p>
                 </div>
-                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">Top 5</span>
+                <a href="{{ route('admin.reports') }}" class="text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400">Full reports &rarr;</a>
             </div>
-            <ol class="mt-5 space-y-4">
-                @for ($rank = 1; $rank <= 5; $rank++)
-                    <li class="flex items-center gap-4">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-500">{{ $rank }}</span>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between gap-3">
-                                <span class="h-3 w-32 max-w-[55%] rounded bg-slate-200"></span>
-                                <span class="text-xs text-slate-400">— orders</span>
+
+            <div class="mt-5 grid grid-cols-2 gap-4">
+                <div class="admin-glass-subcard p-4">
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Total orders</p>
+                    <p class="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{{ $totalOrders }}</p>
+                </div>
+                <div class="admin-glass-subcard p-4">
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Sales total</p>
+                    <p class="mt-1.5 text-2xl font-bold text-orange-600 dark:text-orange-400">${{ number_format($salesTotal, 2) }}</p>
+                </div>
+            </div>
+
+            <div class="admin-glass-subcard mt-5 p-4">
+                <div class="flex h-36 items-end justify-between gap-2">
+                    @foreach ($dailyChart as $bar)
+                        @php
+                            $heightPct = $maxDailyRevenue > 0 ? max(6, round(($bar['revenue'] / $maxDailyRevenue) * 100)) : 6;
+                            if ($bar['revenue'] <= 0) {
+                                $heightPct = 4;
+                            }
+                        @endphp
+                        <div class="flex flex-1 flex-col items-center gap-1.5" title="{{ $bar['date'] }}: ${{ number_format($bar['revenue'], 2) }} ({{ $bar['orders'] }} orders)">
+                            <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                {{ $bar['revenue'] > 0 ? '$' . number_format($bar['revenue'], 0) : '' }}
+                            </span>
+                            <div class="flex h-24 w-full items-end justify-center">
+                                <div
+                                    class="w-full max-w-[28px] rounded-t-md transition-all {{ $bar['revenue'] > 0 ? 'bg-orange-500 dark:bg-orange-500' : 'bg-stone-200 dark:bg-stone-700' }}"
+                                    style="height: {{ $heightPct }}%"
+                                ></div>
                             </div>
-                            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full rounded-full bg-slate-300" style="width: {{ 100 - $rank * 14 }}%"></div>
-                            </div>
+                            <span class="text-[11px] font-medium text-slate-600 dark:text-slate-400">{{ $bar['label'] }}</span>
                         </div>
-                    </li>
-                @endfor
-            </ol>
+                    @endforeach
+                </div>
+            </div>
         </section>
 
-        {{-- Recent orders — replace skeleton table body with live orders. --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
+        {{-- Menu analytics --}}
+        <section class="admin-glass-card p-6">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-lg font-semibold">Recent orders</h2>
-                    <p class="mt-2 text-sm text-slate-600">The latest orders placed by guests.</p>
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Menu analytics</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Menu availability and category distribution.</p>
                 </div>
-                <a href="{{ route('admin.orders') }}" class="text-sm font-medium text-blue-600 hover:underline">View all</a>
+                <a href="{{ route('admin.menus') }}" class="text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400">Manage menu &rarr;</a>
+            </div>
+
+            <div class="mt-5 grid grid-cols-2 gap-4">
+                <div class="admin-glass-subcard p-4">
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Menu items</p>
+                    <p class="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{{ $menuItemsCount }}</p>
+                </div>
+                <div class="admin-glass-subcard p-4">
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Available items</p>
+                    <p class="mt-1.5 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ $availableMenusCount }}</p>
+                </div>
+            </div>
+
+            <div class="admin-glass-subcard mt-5 space-y-3 p-4">
+                @forelse ($menuCategoryStats as $catStat)
+                    @php
+                        $pct = $menuItemsCount > 0 ? round(($catStat['count'] / $menuItemsCount) * 100) : 0;
+                    @endphp
+                    <div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-medium text-slate-700 dark:text-slate-200">{{ $catStat['name'] }}</span>
+                            <span class="text-slate-500 dark:text-slate-400">{{ $catStat['available'] }}/{{ $catStat['count'] }} available</span>
+                        </div>
+                        <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
+                            <div class="h-full rounded-full bg-emerald-500" style="width: {{ $pct }}%"></div>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500 dark:text-slate-400">No menu items added yet.</p>
+                @endforelse
+            </div>
+        </section>
+
+        {{-- Most popular menu --}}
+        <section class="admin-glass-card p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Most popular menu</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Best-selling items by order quantity.</p>
+                </div>
+                <span class="rounded-full bg-slate-100/80 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Top 5</span>
+            </div>
+
+            @if (empty($popularMenus))
+                <p class="mt-6 text-sm text-slate-500 dark:text-slate-400">No order items recorded yet.</p>
+            @else
+                <ol class="mt-5 space-y-4">
+                    @foreach ($popularMenus as $index => $item)
+                        @php
+                            $barWidth = max(8, round(($item['quantity'] / $maxPopularQty) * 100));
+                        @endphp
+                        <li class="flex items-center gap-4">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-50 text-xs font-bold text-orange-600 dark:bg-orange-950/50 dark:text-orange-400">{{ $index + 1 }}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-3">
+                                    <span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ $item['name'] }}</span>
+                                    <span class="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{{ $item['quantity'] }} sold</span>
+                                </div>
+                                <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800">
+                                    <div class="h-full rounded-full bg-orange-500" style="width: {{ $barWidth }}%"></div>
+                                </div>
+                            </div>
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+        </section>
+
+        {{-- Recent orders --}}
+        <section class="admin-glass-card p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Recent orders</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">The latest orders placed by guests.</p>
+                </div>
+                <a href="{{ route('admin.orders') }}" class="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400">View all</a>
             </div>
             <div class="mt-5 overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="text-xs uppercase tracking-wide text-slate-400">
-                        <tr>
-                            <th class="pb-3 font-medium">Order</th>
-                            <th class="pb-3 font-medium">Table</th>
-                            <th class="pb-3 font-medium">Total</th>
-                            <th class="pb-3 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for ($row = 0; $row < 4; $row++)
-                            <tr class="border-t border-slate-100">
-                                <td class="py-3"><span class="block h-3 w-16 rounded bg-slate-200"></span></td>
-                                <td class="py-3"><span class="block h-3 w-10 rounded bg-slate-200"></span></td>
-                                <td class="py-3"><span class="block h-3 w-12 rounded bg-slate-200"></span></td>
-                                <td class="py-3"><span class="block h-5 w-20 rounded-full bg-slate-100"></span></td>
+                @if ($recentOrders->isEmpty())
+                    <p class="text-sm text-slate-500 dark:text-slate-400">No orders placed yet.</p>
+                @else
+                    <table class="w-full text-left text-sm">
+                        <thead class="admin-table-head">
+                            <tr>
+                                <th class="px-3 py-2.5">Order</th>
+                                <th class="px-3 py-2.5">Table</th>
+                                <th class="px-3 py-2.5">Total</th>
+                                <th class="px-3 py-2.5 text-right">Status</th>
                             </tr>
-                        @endfor
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody class="admin-table-body">
+                            @foreach ($recentOrders as $order)
+                                <tr class="admin-table-row">
+                                    <td class="px-3 py-3 font-medium text-slate-900 dark:text-slate-100">{{ $order->order_number }}</td>
+                                    <td class="px-3 py-3 text-slate-600 dark:text-slate-300">{{ $order->table?->name ? 'Table ' . $order->table->name : 'Walk-in' }}</td>
+                                    <td class="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">${{ number_format((float) $order->subtotal, 2) }}</td>
+                                    <td class="px-3 py-3 text-right">
+                                        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($order->status === 'in_progress' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' : ($order->status === 'cancelled' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300')) }}">
+                                            {{ ucfirst(str_replace('_', ' ', $order->status)) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
             </div>
         </section>
 
-        {{-- Top categories — placeholder for a category breakdown chart. --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-semibold">Top categories</h2>
-            <p class="mt-2 text-sm text-slate-600">Which menu categories sell the most.</p>
-            <div class="mt-5 flex flex-col items-center gap-6 sm:flex-row">
-                <div class="flex h-36 w-36 shrink-0 items-center justify-center rounded-full border-[14px] border-dashed border-slate-200 text-xs text-slate-400">
-                    Chart
-                </div>
-                <ul class="w-full space-y-3">
-                    @for ($item = 0; $item < 4; $item++)
-                        <li class="flex items-center gap-3">
-                            <span class="h-3 w-3 shrink-0 rounded-sm bg-slate-200"></span>
-                            <span class="h-3 flex-1 rounded bg-slate-100"></span>
-                            <span class="text-xs text-slate-400">—%</span>
-                        </li>
-                    @endfor
-                </ul>
-            </div>
-        </section>
+        {{-- Top categories --}}
+        <section class="admin-glass-card p-6">
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Top categories</h2>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Which menu categories sell the most.</p>
 
-        {{-- Table occupancy — placeholder for live table status. --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-semibold">Table occupancy</h2>
-            <p class="mt-2 text-sm text-slate-600">How many tables are currently in use.</p>
-            <div class="mt-5 space-y-4">
-                @for ($table = 1; $table <= 4; $table++)
-                    <div class="flex items-center gap-4">
-                        <span class="h-3 w-20 rounded bg-slate-200"></span>
-                        <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                            <div class="h-full rounded-full bg-slate-300" style="width: {{ 100 - $table * 18 }}%"></div>
+            @if (empty($topCategories))
+                <p class="mt-6 text-sm text-slate-500 dark:text-slate-400">Category sales data will appear once orders are placed.</p>
+            @else
+                @php
+                    $stops = [];
+                    $cursor = 0;
+                    foreach ($topCategories as $cat) {
+                        $next = min(100, $cursor + $cat['percent']);
+                        $stops[] = "{$cat['color']} {$cursor}% {$next}%";
+                        $cursor = $next;
+                    }
+                    if ($cursor < 100) {
+                        $stops[] = "rgba(148,163,184,0.25) {$cursor}% 100%";
+                    }
+                    $gradient = implode(', ', $stops);
+                @endphp
+                <div class="mt-5 flex flex-col items-center gap-6 sm:flex-row">
+                    <div
+                        class="relative flex h-36 w-36 shrink-0 items-center justify-center rounded-full"
+                        style="background: conic-gradient({{ $gradient }});"
+                        aria-label="Category sales distribution"
+                    >
+                        <div class="flex h-20 w-20 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-slate-700 backdrop-blur dark:bg-slate-900/90 dark:text-slate-200">
+                            Sales
                         </div>
-                        <span class="text-xs text-slate-400">—</span>
                     </div>
-                @endfor
+
+                    <ul class="w-full space-y-3">
+                        @foreach ($topCategories as $cat)
+                            <li class="flex items-center gap-3 text-sm">
+                                <span class="h-3 w-3 shrink-0 rounded-sm" style="background-color: {{ $cat['color'] }}"></span>
+                                <span class="flex-1 truncate font-medium text-slate-700 dark:text-slate-200">{{ $cat['name'] }}</span>
+                                <span class="font-semibold text-slate-900 dark:text-white">{{ $cat['percent'] }}%</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </section>
+
+        {{-- Table occupancy --}}
+        <section class="admin-glass-card p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Table occupancy</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Live table status across the floor.</p>
+                </div>
+                <a href="{{ route('admin.tables') }}" class="text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400">Manage tables &rarr;</a>
             </div>
-            <div class="mt-6 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">
-                Live occupancy placeholder
+
+            <div class="mt-5 space-y-4">
+                @foreach ($tableOccupancy as $row)
+                    @php
+                        $pct = $totalTables > 0 ? round(($row['count'] / $totalTables) * 100) : 0;
+                    @endphp
+                    <div class="flex items-center gap-4">
+                        <span class="w-20 text-xs font-semibold text-slate-700 dark:text-slate-200">{{ $row['label'] }}</span>
+                        <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800">
+                            <div class="h-full rounded-full {{ $row['color'] }}" style="width: {{ $pct }}%"></div>
+                        </div>
+                        <span class="w-16 text-right text-xs font-medium text-slate-600 dark:text-slate-300">{{ $row['count'] }} ({{ $pct }}%)</span>
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="admin-glass-subcard mt-6 p-4 text-sm text-slate-700 dark:text-slate-200">
+                <span class="font-semibold">{{ $occupiedTables }}</span> of <span class="font-semibold">{{ $totalTables }}</span> tables currently occupied.
             </div>
         </section>
     </div>
