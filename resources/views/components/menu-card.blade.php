@@ -33,7 +33,7 @@
 @endphp
 
 <article
-    class="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition hover:border-orange-200 hover:shadow-md"
+    class="client-glass-card group flex min-w-0 flex-col overflow-hidden transition hover:border-orange-300/80 hover:shadow-xl hover:shadow-orange-500/10 dark:hover:border-orange-500/40"
     data-menu-card
     data-menu-id="{{ $menu->id }}"
     data-category="{{ $categoryKey }}"
@@ -41,7 +41,7 @@
     data-name="{{ strtolower((string) $menu->name) }}"
     data-created-at="{{ $menu->created_at?->timestamp ?? 0 }}"
 >
-    <div class="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
+    <div class="relative aspect-[16/10] w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
         <img
             src="{{ $resolvedImage }}"
             alt="{{ $menu->name }}"
@@ -50,7 +50,7 @@
             class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
 
-        <span class="absolute left-3 top-3 inline-flex items-center rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-stone-700 shadow-sm backdrop-blur">
+        <span class="absolute left-3 top-3 inline-flex items-center rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/90 dark:text-stone-200">
             {{ $categoryLabel }}
         </span>
 
@@ -63,22 +63,22 @@
 
     <div class="flex flex-1 flex-col p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
-            <h2 class="text-base font-semibold leading-snug text-stone-900">
-                <a href="{{ route('menus.show', $menu) }}" class="transition hover:text-orange-600 focus:outline-none focus:underline">
+            <h2 class="text-base font-semibold leading-snug text-stone-900 dark:text-white">
+                <a href="{{ route('menus.show', $menu) }}" class="transition hover:text-orange-600 dark:hover:text-orange-400 focus:outline-none focus:underline">
                     {{ $menu->name }}
                 </a>
             </h2>
-            <span class="shrink-0 text-base font-bold text-orange-600">
+            <span class="shrink-0 text-base font-bold text-orange-600 dark:text-orange-400">
                 ${{ number_format((float) $menu->price, 2) }}
             </span>
         </div>
 
         @if ($menu->description)
-            <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-stone-600">
+            <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
                 {{ $menu->description }}
             </p>
         @else
-            <p class="mt-2 text-sm italic text-stone-400">
+            <p class="mt-2 text-sm italic text-stone-400 dark:text-stone-500">
                 Freshly prepared to order.
             </p>
         @endif
@@ -86,7 +86,7 @@
         <div class="mt-auto flex items-center gap-2 pt-4">
             <a
                 href="{{ route('menus.show', $menu) }}"
-                class="inline-flex flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1"
+                class="inline-flex flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                 aria-label="View details for {{ $menu->name }}"
             >
                 View Detail

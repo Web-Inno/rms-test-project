@@ -22,6 +22,89 @@
             </span>
         </div>
 
+        @if (session('success'))
+            <p role="status" class="mb-4 rounded-xl border border-green-200/80 bg-green-50/80 p-3 text-sm text-green-800 backdrop-blur dark:border-green-900/50 dark:bg-green-950/50 dark:text-green-300">{{ session('success') }}</p>
+        @endif
+
+        @if ($resource === 'orders' && $record)
+            <section class="admin-glass-card mb-6 p-6 sm:p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/70 pb-4 dark:border-stone-700/60">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Payment &amp; Order Inspection</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Verify the MMQR payment before accepting or rejecting &amp; refunding.</p>
+                    </div>
+                    <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $record->payment_status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($record->payment_status === 'rejected_refunded' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') }}">
+                        Payment: {{ $record->payment_status === 'verified' ? 'Verified' : ($record->payment_status === 'rejected_refunded' ? 'Rejected & Refunded' : 'Pending Review') }}
+                    </span>
+                </div>
+
+                <div class="mt-5 grid gap-6 md:grid-cols-2">
+                    <div class="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                        <p><span class="font-semibold text-slate-900 dark:text-white">Order Type:</span> {{ ucfirst(str_replace('_', '-', $record->order_type ?? 'dine_in')) }}</p>
+                        @if ($record->table)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Table:</span> Table {{ $record->table->name }}</p>
+                        @endif
+                        @if ($record->customer_name)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Customer:</span> {{ $record->customer_name }}</p>
+                        @endif
+                        @if ($record->customer_phone)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Phone:</span> {{ $record->customer_phone }}</p>
+                        @endif
+                        @if ($record->delivery_address)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Address:</span> {{ $record->delivery_address }}</p>
+                        @endif
+                        <p><span class="font-semibold text-slate-900 dark:text-white">Payment Method:</span> {{ strtoupper($record->payment_method ?? 'mmqr') }}</p>
+                        <p><span class="font-semibold text-slate-900 dark:text-white">Transaction Ref:</span> {{ $record->payment_reference ?: '—' }}</p>
+                        @if ($record->rejection_reason)
+                            <p class="rounded-lg bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                                <span class="font-semibold">Rejection / Refund Reason:</span> {{ $record->rejection_reason }}
+                            </p>
+                        @endif
+                    </div>
+
+                    <div>
+                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Payment Screenshot / Slip</p>
+                        @if ($record->payment_proof_path)
+                            <a href="{{ asset('storage/' . $record->payment_proof_path) }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-stone-200 bg-white p-2 dark:border-stone-700 dark:bg-stone-900">
+                                <img src="{{ asset('storage/' . $record->payment_proof_path) }}" alt="Payment proof for {{ $record->order_number }}" class="max-h-56 w-full rounded-lg object-contain">
+                            </a>
+                        @else
+                            <div class="flex h-36 items-center justify-center rounded-xl border border-dashed border-stone-300 text-xs text-slate-500 dark:border-stone-700 dark:text-slate-400">
+                                No screenshot uploaded
+                            </div>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="mt-6 flex flex-col gap-3 border-t border-stone-200/70 pt-5 sm:flex-row sm:items-end dark:border-stone-700/60">
+                    <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="action" value="accept">
+                        <button type="submit" class="admin-btn-primary h-auto px-4 py-2.5 text-sm">
+                            Verify Payment &amp; Accept Order
+                        </button>
+                    </form>
+
+                    <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}" class="flex flex-1 flex-wrap items-center gap-2">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="action" value="reject_refund">
+                        <input
+                            type="text"
+                            name="rejection_reason"
+                            value="{{ old('rejection_reason', $record->rejection_reason) }}"
+                            placeholder="Reason for rejection / refund (optional)"
+                            class="min-w-[200px] flex-1 rounded-xl border border-stone-300/80 bg-white/75 px-3 py-2 text-sm text-stone-900 outline-none focus:border-red-500 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100"
+                        >
+                        <button type="submit" class="admin-btn-danger h-auto px-4 py-2.5 text-sm" onclick="return confirm('Reject this payment and mark order for refund?')">
+                            Reject &amp; Refund
+                        </button>
+                    </form>
+                </div>
+            </section>
+        @endif
+
         <form method="POST"
             action="{{ $record ? route("admin.{$resource}.update", $record->id) : route("admin.{$resource}.store") }}"
             enctype="multipart/form-data"

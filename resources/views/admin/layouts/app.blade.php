@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
 
     <title>@yield('title', 'Admin Panel')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
@@ -24,7 +25,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="admin-glass-bg w-full min-h-screen text-stone-800 transition-colors dark:text-stone-100 lg:h-screen lg:overflow-hidden">
+<body class="w-full min-h-screen bg-transparent text-stone-800 transition-colors dark:text-stone-100 lg:h-screen lg:overflow-hidden">
+    <div aria-hidden="true" class="admin-glass-bg pointer-events-none fixed inset-0 z-0"></div>
     {{-- Top Progress Bar & Loading Pill --}}
     <div id="admin-top-progress"
         class="pointer-events-none fixed left-0 top-0 z-[70] h-1 w-0 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 opacity-0 transition-all duration-300 ease-out"
@@ -137,6 +139,12 @@
                         ],
                         'System' => [
                             [
+                                'label' => 'Payment QR',
+                                'route' => 'admin.payment-qr',
+                                'active' => 'admin.payment-qr*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4 0h-2m0-3v6" />',
+                            ],
+                            [
                                 'label' => 'Users',
                                 'route' => 'admin.users',
                                 'active' => 'admin.users*',
@@ -220,7 +228,7 @@
 
                 <!-- Top navbar -->
                 <header
-                    class="relative mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/70 px-4 py-4 shadow-sm backdrop-blur-xl dark:border-stone-800/80 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
+                    class="relative mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-orange-200/60 bg-white/70 px-4 py-4 shadow-lg shadow-orange-500/5 backdrop-blur-xl dark:border-orange-500/20 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
 
                     <!-- Hamburger and page heading -->
                     <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">

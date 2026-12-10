@@ -1,3 +1,11 @@
+@props([
+    'menus' => collect(),
+    'title' => null,
+    'tableName' => null,
+    'tableToken' => null,
+    'metaDescription' => null,
+])
+
 @php
     $menuItems = $menus instanceof \Illuminate\Pagination\AbstractPaginator
         ? collect($menus->items())
@@ -46,21 +54,45 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth overflow-x-clip">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? ($tableName ? "RestoMenu · Table {$tableName}" : 'RestoMenu · Menu') }}</title>
+    @php
+        $pageTitle = $title ?? ($tableName ? "RestoMenu · Table {$tableName}" : 'RestoMenu · Freshly Prepared Restaurant Menu');
+        $pageDescription = $metaDescription ?: 'Explore RestoMenu dishes, daily chef specials, categories, and order directly from your table.';
+    @endphp
+    <title>{{ $pageTitle }}</title>
+    <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($pageDescription), 160) }}">
+    <link rel="canonical" href="{{ url()->current() }}">
+    <meta property="og:title" content="{{ $pageTitle }}">
+    <meta property="og:description" content="{{ \Illuminate\Support\Str::limit(strip_tags($pageDescription), 160) }}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url()->current() }}">
+    @if (config('services.google.site_verification'))
+        <meta name="google-site-verification" content="{{ config('services.google.site_verification') }}">
+    @endif
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('clientTheme');
+                if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-stone-50 font-sans text-stone-900 antialiased">
-    <div id="menu-app" class="flex min-h-screen flex-col" data-table-name="{{ $tableName ?? '' }}" data-table-token="{{ $tableToken ?? '' }}" data-placeholder-image="{{ $placeholderImage }}">
+<body class="min-h-screen overflow-x-clip bg-transparent font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
+    <div aria-hidden="true" class="client-glass-bg pointer-events-none fixed inset-0 -z-10"></div>
+    <div id="menu-app" class="flex min-h-screen flex-col overflow-x-clip" data-table-name="{{ $tableName ?? '' }}" data-table-token="{{ $tableToken ?? '' }}" data-placeholder-image="{{ $placeholderImage }}">
         <x-header />
 
         <div class="flex-1">
@@ -71,5 +103,17 @@
 
         <script type="application/json" id="menu-app-data">@json($menuPayload)</script>
     </div>
+
+    <button
+        type="button"
+        id="back-to-top-btn"
+        aria-label="Back to top"
+        title="Back to top"
+        class="pointer-events-none fixed bottom-6 right-6 z-40 inline-flex h-11 w-11 translate-y-4 items-center justify-center rounded-full border border-white/50 bg-gradient-to-br from-orange-500/90 via-amber-500/90 to-orange-600/90 text-white opacity-0 shadow-lg shadow-orange-500/30 backdrop-blur-xl transition-all duration-300 hover:scale-105 hover:from-orange-500 hover:to-orange-600 hover:shadow-orange-500/45 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-orange-300/30 dark:shadow-orange-950/60"
+    >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+        </svg>
+    </button>
 </body>
 </html>
