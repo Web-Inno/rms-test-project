@@ -35,13 +35,13 @@
     }
 @endphp
 
-<x-menu-layout :menus="$allPageMenus" :title="$menu->name . ' · RestoMenu'">
+<x-menu-layout :menus="$allPageMenus" :title="$menu->name . ' · RestoMenu'" :meta-description="$menu->description ?: ($menu->name . ' - ' . $categoryLabel . ' at RestoMenu')">
     <x-sidebar :categories="$sidebarCategories" :active-category="$categoryLabel" :navigate="true" />
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div class="mb-6">
             <a
                 href="{{ route('home') }}"
-                class="inline-flex items-center gap-2 text-sm font-medium text-stone-600 transition hover:text-orange-600"
+                class="inline-flex items-center gap-2 text-sm font-medium text-stone-600 transition hover:text-orange-600 dark:text-stone-400 dark:hover:text-orange-400"
             >
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -51,10 +51,10 @@
         </div>
 
         {{-- Dish Detail Card --}}
-        <section class="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
+        <section class="client-glass-card overflow-hidden rounded-3xl">
             <div class="grid gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:gap-10">
                 <div class="lg:col-span-5">
-                    <div class="aspect-[4/3] overflow-hidden rounded-2xl border border-stone-100 bg-stone-100 lg:aspect-square">
+                    <div class="aspect-[4/3] overflow-hidden rounded-2xl border border-stone-100 bg-stone-100 dark:border-stone-800 dark:bg-stone-800 lg:aspect-square">
                         <img
                             src="{{ $resolvedImage }}"
                             alt="{{ $menu->name }}"
@@ -66,25 +66,25 @@
 
                 <div class="flex flex-col lg:col-span-7">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+                        <span class="inline-flex items-center rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
                             {{ $categoryLabel }}
                         </span>
-                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium {{ $isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600' }}">
+                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium {{ $isAvailable ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-400' }}">
                             {{ $isAvailable ? 'Available' : 'Currently Unavailable' }}
                         </span>
                     </div>
 
-                    <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl">
+                    <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white sm:text-4xl">
                         {{ $menu->name }}
                     </h1>
 
-                    <p class="mt-3 text-3xl font-bold text-orange-600">
+                    <p class="mt-3 text-3xl font-bold text-orange-600 dark:text-orange-400">
                         ${{ number_format((float) $menu->price, 2) }}
                     </p>
 
-                    <div class="mt-5 border-t border-stone-100 pt-5">
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400">Description</h2>
-                        <p class="mt-2 text-base leading-relaxed text-stone-600">
+                    <div class="mt-5 border-t border-stone-100 pt-5 dark:border-stone-800">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Description</h2>
+                        <p class="mt-2 text-base leading-relaxed text-stone-600 dark:text-stone-300">
                             {{ $menu->description ?: 'Freshly prepared to order.' }}
                         </p>
                     </div>
@@ -102,7 +102,7 @@
 
                         <a
                             href="{{ route('home') }}"
-                            class="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-5 py-3 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
+                            class="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-5 py-3 text-sm font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
                             Browse More Dishes
                         </a>
@@ -116,10 +116,10 @@
             <section class="mt-12" aria-labelledby="related-options-heading">
                 <div class="mb-5 flex items-end justify-between gap-4">
                     <div>
-                        <h2 id="related-options-heading" class="text-2xl font-bold tracking-tight text-stone-900">
+                        <h2 id="related-options-heading" class="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
                             Related Menu Options
                         </h2>
-                        <p class="mt-1 text-sm text-stone-600">
+                        <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
                             More dishes from {{ $categoryLabel }} and our kitchen favorites.
                         </p>
                     </div>

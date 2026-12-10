@@ -13,7 +13,7 @@
     <button
         type="button"
         id="category-dropdown-trigger"
-        class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-stone-700 shadow-sm transition hover:border-orange-300 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+        class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-stone-700 shadow-sm transition hover:border-orange-300 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
         aria-haspopup="listbox"
         aria-expanded="false"
         aria-controls="category-dropdown-panel"
@@ -26,7 +26,7 @@
 
     <div
         id="category-dropdown-panel"
-        class="absolute left-0 right-0 z-30 mt-2 hidden overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg"
+        class="absolute left-0 right-0 z-30 mt-2 hidden overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
         role="listbox"
         aria-label="Filter by category"
     >
@@ -36,7 +36,7 @@
                 id="category-dropdown-search"
                 type="search"
                 placeholder="Search category..."
-                class="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-800 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-500/20"
+                class="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-800 outline-none placeholder:text-stone-400 focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:focus:bg-stone-800"
             />
         </div>
 

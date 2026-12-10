@@ -90,7 +90,9 @@ class MenuController extends Controller
         $data['is_available'] = $request->boolean('is_available');
         $this->ensureCategoryExists($data['category'] ?? null);
         if ($request->hasFile('image')) {
-            $data['image_url'] = 'storage/'.$request->file('image')->store('menu-images', 'public');
+            $storedPath = $request->file('image')->store('menu-images', 'public');
+            \App\Support\PublicStorageMirror::sync($storedPath);
+            $data['image_url'] = 'storage/'.$storedPath;
         }
         unset($data['image']);
         $menu = Menu::create($data);
@@ -145,7 +147,9 @@ class MenuController extends Controller
         }
         if ($request->hasFile('image')) {
             $this->deleteStoredImage($menu->image_url);
-            $data['image_url'] = 'storage/'.$request->file('image')->store('menu-images', 'public');
+            $storedPath = $request->file('image')->store('menu-images', 'public');
+            \App\Support\PublicStorageMirror::sync($storedPath);
+            $data['image_url'] = 'storage/'.$storedPath;
         }
         unset($data['image']);
         $menu->update($data);
@@ -207,7 +211,9 @@ class MenuController extends Controller
     private function deleteStoredImage(?string $imageUrl): void
     {
         if ($imageUrl && str_starts_with($imageUrl, 'storage/menu-images/')) {
-            Storage::disk('public')->delete(substr($imageUrl, strlen('storage/')));
+            $relative = substr($imageUrl, strlen('storage/'));
+            Storage::disk('public')->delete($relative);
+            \App\Support\PublicStorageMirror::delete($relative);
         }
     }
 }

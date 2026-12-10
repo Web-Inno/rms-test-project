@@ -5,11 +5,13 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentSettingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\AdminMiddleware;
+use App\Models\Menu;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/welcome', function () {
@@ -17,6 +19,26 @@ Route::get('/welcome', function () {
 });
 
 Route::get('/', [MenuController::class, 'index'])->name('home');
+
+Route::get('/sitemap.xml', function () {
+    $menus = Menu::query()
+        ->where('is_available', true)
+        ->orderByDesc('updated_at')
+        ->get(['id', 'updated_at']);
+
+    return response()
+        ->view('sitemap', ['menus' => $menus])
+        ->header('Content-Type', 'application/xml; charset=UTF-8');
+})->name('sitemap');
+
+Route::get('/storage/{path}', function (string $path) {
+    $baseDir = realpath(storage_path('app/public'));
+    $filePath = $baseDir ? realpath($baseDir.DIRECTORY_SEPARATOR.ltrim($path, '/\\')) : false;
+
+    abort_unless($baseDir && $filePath && str_starts_with($filePath, $baseDir) && is_file($filePath), 404);
+
+    return response()->file($filePath);
+})->where('path', '.*')->name('storage.serve');
 
 Route::get('/menu/{table:public_token}', [GuestMenuController::class, 'show'])->name('guest.menu');
 
@@ -26,7 +48,8 @@ Route::get('/dashboard', function () {
 
 Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
 Route::resource('menus', MenuController::class)->only(['show']);
-Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:15,1')->name('orders.store');
+Route::get('/orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
 Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])->name('orders.status');
 
 Route::middleware('auth')->group(function () {
@@ -82,9 +105,14 @@ Route::middleware(['auth', AdminMiddleware::class])
 
         Route::get('/orders', [OrderController::class, 'index'])->name('orders');
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::patch('/orders/{id}/payment', [OrderController::class, 'reviewPayment'])->name('orders.payment.review');
         Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
         Route::put('/orders/{id}', [OrderController::class, 'update'])->name('orders.update');
         Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
+
+        Route::get('/payment-qr', [PaymentSettingController::class, 'index'])->name('payment-qr');
+        Route::post('/payment-qr', [PaymentSettingController::class, 'update'])->name('payment-qr.update');
+        Route::post('/payment-qr/settings', [PaymentSettingController::class, 'updateStoreSettings'])->name('store-settings.update');
 
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');

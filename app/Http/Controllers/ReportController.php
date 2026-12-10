@@ -136,7 +136,14 @@ class ReportController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        $activeOrders = $orders->where('status', '!=', 'cancelled')->values();
+        $activeOrders = $orders->filter(function (Order $order) {
+            if ($order->status === 'cancelled' || $order->payment_status === 'rejected_refunded') {
+                return false;
+            }
+
+            return $order->payment_status === 'verified'
+                || in_array($order->status, ['in_progress', 'out_for_delivery', 'completed'], true);
+        })->values();
         $completedOrders = $orders->where('status', 'completed')->values();
         $cancelledOrders = $orders->where('status', 'cancelled')->values();
 

@@ -11,7 +11,8 @@ function escapeHtml(value) {
 
 function formatPrice(value) {
     const num = Number(value);
-    return `$${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
+    const safe = Number.isFinite(num) ? num : 0;
+    return `$${safe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function loadCartFromStorage() {
@@ -85,19 +86,61 @@ function initMenuApp() {
         }
     }
 
-    const tableSelectEl = root.querySelector('[data-cart-table-select]');
-    if (!tableToken && tableSelectEl) {
-        try {
-            const savedToken = window.localStorage.getItem(TABLE_STORAGE_KEY);
-            if (savedToken && Array.from(tableSelectEl.options).some((opt) => opt.value === savedToken)) {
-                tableSelectEl.value = savedToken;
-            }
-        } catch {
-            // Ignore storage errors
+    const cartPanelEl = document.getElementById('cart-drawer-panel');
+    const storeIsOpen = (cartPanelEl?.dataset.storeOpen ?? '1') === '1';
+    const configuredDeliveryFee = Math.max(0, Number(cartPanelEl?.dataset.deliveryFee || 0));
+    const configuredMinDeliveryOrder = Math.max(0, Number(cartPanelEl?.dataset.minDeliveryOrder || 0));
+
+    const orderTypeEl = root.querySelector('[data-cart-order-type]');
+    const paymentMethodEl = root.querySelector('[data-cart-payment-method]');
+    const mmqrSectionEl = root.querySelector('[data-cart-mmqr-section]');
+    const customerFieldsEl = root.querySelector('[data-cart-customer-fields]');
+    const addressWrapperEl = root.querySelector('[data-cart-address-wrapper]');
+    const minDeliveryHintEl = root.querySelector('[data-cart-min-delivery-hint]');
+
+    function getActiveOrderType() {
+        return tableToken ? 'dine_in' : (orderTypeEl?.value || 'delivery');
+    }
+
+    function getActivePaymentMethod() {
+        return tableToken ? (paymentMethodEl?.value || 'mmqr') : 'mmqr';
+    }
+
+    function syncCheckoutFieldsVisibility() {
+        const type = getActiveOrderType();
+        if (!tableToken && orderTypeEl) {
+            if (customerFieldsEl) customerFieldsEl.classList.toggle('hidden', type === 'dine_in');
+            if (addressWrapperEl) addressWrapperEl.classList.toggle('hidden', type !== 'delivery');
+            if (minDeliveryHintEl) minDeliveryHintEl.classList.toggle('hidden', type !== 'delivery');
+        }
+        if (mmqrSectionEl) {
+            mmqrSectionEl.classList.toggle('hidden', getActivePaymentMethod() !== 'mmqr');
         }
     }
 
-    let cart = loadCartFromStorage();
+    if (orderTypeEl) {
+        orderTypeEl.addEventListener('change', () => {
+            syncCheckoutFieldsVisibility();
+            renderCart();
+        });
+    }
+    if (paymentMethodEl) {
+        paymentMethodEl.addEventListener('change', syncCheckoutFieldsVisibility);
+    }
+    syncCheckoutFieldsVisibility();
+
+    let cart = loadCartFromStorage().map((item) => {
+        const liveMenu = menuMap.get(item.id);
+        if (!liveMenu) return item;
+        return {
+            ...item,
+            name: liveMenu.name || item.name,
+            price: Number(liveMenu.price),
+            category: liveMenu.category || item.category,
+            image_url: liveMenu.image_url || item.image_url,
+        };
+    });
+    saveCartToStorage(cart);
     let activeCategory = 'all';
     let searchQuery = '';
 
@@ -322,41 +365,49 @@ function initMenuApp() {
         }
 
         const itemsHtml = hasItems
-            ? `<ul class="divide-y divide-stone-100">
+            ? `<ul class="space-y-2.5">
                 ${cart
                     .map((item) => {
                         const safeId = Number(item.id);
                         const safeName = escapeHtml(item.name);
+                        const safeCategory = item.category ? escapeHtml(item.category) : '';
                         const safeImg = escapeHtml(item.image_url || placeholderImage);
+                        const safePlaceholder = escapeHtml(placeholderImage);
                         const lineTotal = escapeHtml(formatPrice(item.price * item.quantity));
                         const unitPrice = escapeHtml(formatPrice(item.price));
 
                         return `
-                            <li class="flex items-start gap-3 py-3">
+                            <li class="group flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-white/90 p-3 shadow-sm transition hover:border-orange-300/80 dark:border-stone-800 dark:bg-stone-800/75 dark:hover:border-orange-500/35">
                                 <img
                                     src="${safeImg}"
                                     alt="${safeName}"
-                                    class="h-12 w-12 shrink-0 rounded-lg bg-stone-100 object-cover"
+                                    onerror="this.onerror=null;this.src='${safePlaceholder}';"
+                                    class="h-16 w-16 shrink-0 rounded-xl border border-stone-100 bg-stone-100 object-cover dark:border-stone-700 dark:bg-stone-700"
                                 />
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-start justify-between gap-2">
-                                        <p class="truncate text-sm font-semibold text-stone-900">${safeName}</p>
-                                        <span class="shrink-0 text-sm font-semibold text-stone-900">${lineTotal}</span>
+                                        <div class="min-w-0">
+                                            <p class="truncate text-sm font-semibold text-stone-900 dark:text-white">${safeName}</p>
+                                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                ${safeCategory ? `<span class="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">${safeCategory}</span>` : ''}
+                                                <span class="text-xs text-stone-500 dark:text-stone-400">${unitPrice} each</span>
+                                            </div>
+                                        </div>
+                                        <span class="shrink-0 text-sm font-bold text-orange-600 dark:text-orange-400">${lineTotal}</span>
                                     </div>
-                                    <p class="text-xs text-stone-500">${unitPrice} each</p>
 
-                                    <div class="mt-2 flex items-center justify-between">
-                                        <div class="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                                    <div class="mt-2.5 flex items-center justify-between gap-2">
+                                        <div class="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5 dark:border-stone-700 dark:bg-stone-900/80">
                                             <button
                                                 type="button"
-                                                class="px-2.5 py-1 text-sm font-semibold text-stone-700 hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-orange-500 rounded-l-lg"
+                                                class="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold text-stone-700 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
                                                 data-cart-dec="${safeId}"
                                                 aria-label="Decrease quantity of ${safeName}"
                                             >-</button>
-                                            <span class="min-w-[2rem] text-center text-xs font-semibold text-stone-900">${item.quantity}</span>
+                                            <span class="min-w-[2rem] text-center text-xs font-bold text-stone-900 dark:text-white">${item.quantity}</span>
                                             <button
                                                 type="button"
-                                                class="px-2.5 py-1 text-sm font-semibold text-stone-700 hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-orange-500 rounded-r-lg"
+                                                class="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold text-stone-700 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
                                                 data-cart-inc="${safeId}"
                                                 aria-label="Increase quantity of ${safeName}"
                                             >+</button>
@@ -364,10 +415,13 @@ function initMenuApp() {
 
                                         <button
                                             type="button"
-                                            class="text-xs font-medium text-stone-500 hover:text-red-600 focus:outline-none focus:underline"
+                                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-stone-400 transition hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-500/40 dark:text-stone-400 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                                             data-cart-remove="${safeId}"
                                             aria-label="Remove ${safeName} from cart"
                                         >
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-7 0v12a1 1 0 001 1h4a1 1 0 001-1V7" />
+                                            </svg>
                                             Remove
                                         </button>
                                     </div>
@@ -377,22 +431,40 @@ function initMenuApp() {
                     })
                     .join('')}
             </ul>`
-            : '<p class="py-6 text-center text-sm text-stone-500">Your cart is empty.</p>';
+            : `<div class="rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 px-4 py-8 text-center dark:border-stone-800 dark:bg-stone-800/40">
+                <p class="text-sm font-medium text-stone-600 dark:text-stone-300">Your cart is empty</p>
+                <p class="mt-1 text-xs text-stone-400 dark:text-stone-500">Add dishes from the menu to start your order.</p>
+            </div>`;
+
+        const isDelivery = getActiveOrderType() === 'delivery' && hasItems;
+        const deliveryFee = isDelivery ? configuredDeliveryFee : 0;
+        const finalTotal = totalPrice + deliveryFee;
 
         cartContainers.forEach((container) => {
             const itemsEl = container.querySelector('[data-cart-items]');
             const qtyEl = container.querySelector('[data-cart-total-qty]');
             const priceEl = container.querySelector('[data-cart-total-price]');
+            const deliveryFeeRowEl = container.querySelector('[data-cart-delivery-fee-row]');
+            const deliveryFeeEl = container.querySelector('[data-cart-delivery-fee]');
+            const qrAmountEl = container.querySelector('[data-cart-qr-amount]');
+            const checkoutFieldsEl = container.querySelector('[data-checkout-fields]');
             const badgeEl = container.querySelector('[data-cart-count-badge]');
             const clearBtn = container.querySelector('[data-cart-clear]');
             const submitBtn = container.querySelector('[data-cart-submit]');
 
             if (itemsEl) itemsEl.innerHTML = itemsHtml;
             if (qtyEl) qtyEl.textContent = String(totalQty);
-            if (priceEl) priceEl.textContent = formatPrice(totalPrice);
+            if (deliveryFeeRowEl) {
+                deliveryFeeRowEl.classList.toggle('hidden', !(isDelivery && deliveryFee > 0));
+                deliveryFeeRowEl.classList.toggle('flex', isDelivery && deliveryFee > 0);
+            }
+            if (deliveryFeeEl) deliveryFeeEl.textContent = formatPrice(deliveryFee);
+            if (priceEl) priceEl.textContent = formatPrice(finalTotal);
+            if (qrAmountEl) qrAmountEl.textContent = formatPrice(finalTotal);
+            if (checkoutFieldsEl) checkoutFieldsEl.classList.toggle('hidden', !hasItems);
             if (badgeEl) badgeEl.textContent = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
             if (clearBtn) clearBtn.disabled = !hasItems;
-            if (submitBtn) submitBtn.disabled = !hasItems;
+            if (submitBtn) submitBtn.disabled = !hasItems || !storeIsOpen;
         });
     }
 
@@ -447,26 +519,32 @@ function initMenuApp() {
 
     const ORDER_STATUS_META = {
         pending: {
-            label: 'Pending',
-            message: 'Waiting for kitchen confirmation...',
+            label: 'Pending Payment Review',
+            message: 'Waiting for admin to verify your MMQR payment and confirm the order...',
             badgeClass: 'bg-amber-100 text-amber-800',
             dotClass: 'bg-amber-500',
         },
         in_progress: {
-            label: 'Accepted · In Progress',
-            message: 'Your order was accepted and is being prepared.',
+            label: 'Accepted · Preparing',
+            message: 'Your order was accepted and is being prepared in the kitchen.',
             badgeClass: 'bg-blue-100 text-blue-800',
             dotClass: 'bg-blue-500',
         },
+        out_for_delivery: {
+            label: 'Out for Delivery',
+            message: 'Your order is on the way to your delivery address!',
+            badgeClass: 'bg-purple-100 text-purple-800',
+            dotClass: 'bg-purple-500',
+        },
         completed: {
             label: 'Completed',
-            message: 'Your order is ready / completed. Enjoy your meal!',
+            message: 'Your order is ready / delivered. Enjoy your meal!',
             badgeClass: 'bg-emerald-100 text-emerald-800',
             dotClass: 'bg-emerald-500',
         },
         cancelled: {
-            label: 'Cancelled',
-            message: 'Sorry, this order was cancelled or rejected.',
+            label: 'Rejected / Cancelled',
+            message: 'Sorry, this order was rejected or cancelled.',
             badgeClass: 'bg-red-100 text-red-800',
             dotClass: 'bg-red-500',
         },
@@ -528,7 +606,15 @@ function initMenuApp() {
                 badgeEl.textContent = meta.label;
                 badgeEl.className = `inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`;
             }
-            if (msgEl) msgEl.textContent = meta.message;
+            if (msgEl) {
+                if (trackedOrder.payment_status === 'rejected_refunded') {
+                    msgEl.textContent = trackedOrder.rejection_reason
+                        ? `Payment rejected & refunded: ${trackedOrder.rejection_reason}`
+                        : 'Payment could not be verified. Your payment has been marked for refund.';
+                } else {
+                    msgEl.textContent = meta.message;
+                }
+            }
         });
     }
 
@@ -557,6 +643,8 @@ function initMenuApp() {
             saveTrackedOrder({
                 order_number: data.order_number,
                 status: data.status,
+                payment_status: data.payment_status || 'pending',
+                rejection_reason: data.rejection_reason || '',
                 table_name: data.table_name || trackedOrder.table_name || '',
             });
             renderOrderTracker();
@@ -602,12 +690,36 @@ function initMenuApp() {
     }
 
     async function submitOrder() {
-        if (cart.length === 0) return;
+        if (cart.length === 0 || !storeIsOpen) return;
 
-        const selectedTableToken =
-            tableToken ||
-            root.querySelector('[data-cart-table-select]')?.value?.trim() ||
-            '';
+        const orderType = getActiveOrderType();
+        const paymentMethod = getActivePaymentMethod();
+        const selectedTableToken = tableToken || '';
+        const customerName = root.querySelector('[data-cart-customer-name]')?.value?.trim() || '';
+        const customerPhone = root.querySelector('[data-cart-customer-phone]')?.value?.trim() || '';
+        const deliveryAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
+        const notes = root.querySelector('[data-cart-notes]')?.value?.trim() || '';
+        const paymentReference = root.querySelector('[data-cart-payment-reference]')?.value?.trim() || '';
+        const paymentProofInput = root.querySelector('[data-cart-payment-proof]');
+        const paymentProofFile = paymentProofInput?.files?.[0] || null;
+        const itemsTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+        if ((orderType === 'delivery' || orderType === 'pickup') && (!customerName || !customerPhone)) {
+            setCartFeedback('Please enter your name and phone number.', 'error');
+            return;
+        }
+        if (orderType === 'delivery' && !deliveryAddress) {
+            setCartFeedback('Please enter your delivery address.', 'error');
+            return;
+        }
+        if (orderType === 'delivery' && configuredMinDeliveryOrder > 0 && itemsTotal < configuredMinDeliveryOrder) {
+            setCartFeedback(`Minimum order for delivery is ${formatPrice(configuredMinDeliveryOrder)}.`, 'error');
+            return;
+        }
+        if (paymentMethod === 'mmqr' && !paymentProofFile && !paymentReference) {
+            setCartFeedback('Please scan the MMQR code and upload your payment screenshot or enter the transaction ID.', 'error');
+            return;
+        }
 
         const submitBtns = Array.from(root.querySelectorAll('[data-cart-submit]'));
         submitBtns.forEach((btn) => {
@@ -617,40 +729,63 @@ function initMenuApp() {
         setCartFeedback('');
 
         try {
+            const formData = new FormData();
+            formData.append('order_type', orderType);
+            formData.append('payment_method', paymentMethod);
+            if (selectedTableToken) formData.append('table_token', selectedTableToken);
+            if (customerName) formData.append('customer_name', customerName);
+            if (customerPhone) formData.append('customer_phone', customerPhone);
+            if (deliveryAddress) formData.append('delivery_address', deliveryAddress);
+            if (notes) formData.append('notes', notes);
+            if (paymentMethod === 'mmqr') {
+                if (paymentReference) formData.append('payment_reference', paymentReference);
+                if (paymentProofFile) formData.append('payment_proof', paymentProofFile);
+            }
+
+            cart.forEach((item, index) => {
+                formData.append(`items[${index}][menu_id]`, String(item.id));
+                formData.append(`items[${index}][quantity]`, String(item.quantity));
+            });
+
             const response = await fetch('/orders', {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
-                    'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
                 },
-                body: JSON.stringify({
-                    table_token: selectedTableToken || null,
-                    items: cart.map((item) => ({ menu_id: item.id, quantity: item.quantity })),
-                }),
+                body: formData,
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok) {
-                throw new Error(result.message || 'Could not place the order. Please try again.');
+                const firstError = result.errors ? Object.values(result.errors).flat()[0] : null;
+                throw new Error(firstError || result.message || 'Could not place the order. Please try again.');
             }
 
             const selectedLabel =
                 tableName
                     ? ` for Table ${tableName}`
-                    : (tableSelectEl && tableSelectEl.value
-                        ? ` for ${tableSelectEl.options[tableSelectEl.selectedIndex]?.textContent || 'table'}`
-                        : '');
+                    : (orderType === 'delivery' ? ' for delivery' : ' for pickup');
             cart = [];
+            if (paymentProofInput) paymentProofInput.value = '';
+            const refEl = root.querySelector('[data-cart-payment-reference]');
+            if (refEl) refEl.value = '';
+            const notesEl = root.querySelector('[data-cart-notes]');
+            if (notesEl) notesEl.value = '';
+
             renderCart();
             saveTrackedOrder({
                 order_number: result.order_number,
                 status: result.status || 'pending',
-                table_name: tableName || (tableSelectEl?.value ? (tableSelectEl.options[tableSelectEl.selectedIndex]?.textContent || '').replace(/^Table\s+/i, '') : ''),
+                payment_status: result.payment_status || 'pending',
+                rejection_reason: result.rejection_reason || '',
+                table_name: tableName || '',
             });
             renderOrderTracker();
             startOrderPolling();
 
-            const successMsg = `Order ${result.order_number} placed${selectedLabel}.`;
+            const successMsg = paymentMethod === 'cash'
+                ? `Order ${result.order_number} placed${selectedLabel}. Please pay at the counter.`
+                : `Order ${result.order_number} placed${selectedLabel}. Waiting for payment verification.`;
             setCartFeedback(successMsg, 'success');
             showToast(successMsg);
         } catch (error) {
@@ -659,8 +794,8 @@ function initMenuApp() {
             showToast(errMsg);
         } finally {
             submitBtns.forEach((btn) => {
-                btn.disabled = cart.length === 0;
-                btn.textContent = 'Submit Order';
+                btn.disabled = cart.length === 0 || !storeIsOpen;
+                btn.textContent = storeIsOpen ? 'Submit Order' : 'Currently Closed';
             });
         }
     }
@@ -848,8 +983,46 @@ function initMenuApp() {
     }
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMenuApp);
-} else {
+function initClientThemeAndBackToTop() {
+    const themeToggleBtn = document.getElementById('client-theme-toggle');
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try {
+                window.localStorage.setItem('clientTheme', isDark ? 'dark' : 'light');
+            } catch {
+                // Ignore storage errors
+            }
+        });
+    }
+
+    const backToTopBtn = document.getElementById('back-to-top-btn');
+    if (backToTopBtn) {
+        const updateVisibility = () => {
+            const show = window.scrollY > 260;
+            backToTopBtn.classList.toggle('opacity-0', !show);
+            backToTopBtn.classList.toggle('pointer-events-none', !show);
+            backToTopBtn.classList.toggle('translate-y-4', !show);
+            backToTopBtn.classList.toggle('opacity-100', show);
+            backToTopBtn.classList.toggle('translate-y-0', show);
+        };
+
+        window.addEventListener('scroll', updateVisibility, { passive: true });
+        updateVisibility();
+
+        backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+}
+
+function bootstrapClientUi() {
+    initClientThemeAndBackToTop();
     initMenuApp();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrapClientUi);
+} else {
+    bootstrapClientUi();
 }

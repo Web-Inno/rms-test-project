@@ -10,20 +10,20 @@
 
 <x-menu-layout :menus="$menus">
     {{-- Hero Section --}}
-    <section class="border-b border-stone-200 bg-gradient-to-br from-orange-50 via-white to-stone-50">
+    <section class="border-b border-orange-200/60 bg-gradient-to-br from-orange-500/10 via-amber-500/5 to-transparent backdrop-blur-sm dark:border-orange-500/20 dark:from-orange-500/15 dark:via-amber-500/5 dark:to-transparent">
         <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
             <div class="grid items-center gap-8 lg:grid-cols-12">
-                <div class="lg:col-span-7">
-                    <span class="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-orange-700">
+                <div class="min-w-0 lg:col-span-7">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300">
                         <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
                         Freshly Prepared Daily
                     </span>
 
-                    <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-5xl">
-                        Crafted dishes, served <span class="text-orange-600">warm &amp; fresh</span>.
+                    <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white sm:text-4xl lg:text-5xl">
+                        Crafted dishes, served <span class="text-orange-600 dark:text-orange-400">warm &amp; fresh</span>.
                     </h1>
 
-                    <p class="mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
+                    <p class="mt-4 max-w-2xl text-base leading-relaxed text-stone-600 dark:text-stone-300 sm:text-lg">
                         Explore our seasonal selection of appetizers, chef specials, drinks, and desserts. Filter by category, view dish details, and build your order in seconds.
                     </p>
 
@@ -40,21 +40,21 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4 lg:col-span-5">
-                    <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-stone-500">Menu Items</p>
-                        <p class="mt-2 text-2xl font-bold text-stone-900">
+                <div class="grid min-w-0 grid-cols-2 gap-4 lg:col-span-5">
+                    <div class="client-glass-card p-5">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Menu Items</p>
+                        <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">
                             {{ $menus instanceof \Illuminate\Pagination\AbstractPaginator ? $menus->total() : $menus->count() }}
                         </p>
-                        <p class="mt-1 text-xs text-stone-500">Curated dishes</p>
+                        <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Curated dishes</p>
                     </div>
 
-                    <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-stone-500">Categories</p>
-                        <p class="mt-2 text-2xl font-bold text-orange-600">
+                    <div class="client-glass-card p-5">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Categories</p>
+                        <p class="mt-2 text-2xl font-bold text-orange-600 dark:text-orange-400">
                             {{ $resolvedCategories->count() }}
                         </p>
-                        <p class="mt-1 text-xs text-stone-500">Browse by taste</p>
+                        <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Browse by taste</p>
                     </div>
                 </div>
             </div>
@@ -65,8 +65,8 @@
     <main id="menu-listing" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h2 class="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">Our Menu</h2>
-                <p class="mt-1 text-sm text-stone-600">Browse dishes, inspect details, and build your order.</p>
+                <h2 class="text-2xl font-bold tracking-tight text-stone-900 dark:text-white sm:text-3xl">Our Menu</h2>
+                <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">Browse dishes, inspect details, and build your order.</p>
             </div>
 
             <div class="flex w-full flex-col gap-2.5 lg:w-auto lg:flex-row lg:items-center">
@@ -81,7 +81,7 @@
                         id="menu-search-input"
                         type="search"
                         placeholder="Search dishes..."
-                        class="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-10 pr-9 text-sm text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20"
+                        class="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-10 pr-9 text-sm text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:placeholder:text-stone-500"
                     />
                     <button
                         type="button"
@@ -100,7 +100,7 @@
                     <select
                         id="menu-sort-select"
                         data-server-sort="{{ $menus instanceof \Illuminate\Pagination\AbstractPaginator ? 'true' : 'false' }}"
-                        class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20"
+                        class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
                     >
                         <option value="newest" @selected($activeSort === 'newest')>Newest First</option>
                         <option value="oldest" @selected($activeSort === 'oldest')>Oldest First</option>
@@ -114,7 +114,7 @@
 
         <x-sidebar :categories="$resolvedCategories" :active-category="$activeCategory" />
 
-        <section id="menu-grid-column" class="w-full" aria-label="Menu items">
+        <section id="menu-grid-column" class="w-full min-w-0" aria-label="Menu items">
             @if ($menus->isNotEmpty())
                 <div id="menu-cards-grid" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     @foreach ($menus as $menu)
@@ -124,10 +124,10 @@
 
                 <div
                     id="menu-filter-empty"
-                    class="hidden rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center"
+                    class="client-glass-card hidden border-dashed p-10 text-center"
                 >
-                    <p class="text-base font-semibold text-stone-800">No dishes match your filter</p>
-                    <p class="mt-1 text-sm text-stone-500">Try clearing your search or selecting another category.</p>
+                    <p class="text-base font-semibold text-stone-800 dark:text-white">No dishes match your filter</p>
+                    <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Try clearing your search or selecting another category.</p>
                     <button
                         type="button"
                         data-reset-filters
@@ -139,9 +139,9 @@
                     </button>
                 </div>
             @else
-                <div class="rounded-2xl border border-stone-200 bg-white p-10 text-center shadow-sm">
-                    <p class="text-base font-semibold text-stone-800">No menu items are available right now.</p>
-                    <p class="mt-1 text-sm text-stone-500">Please check back shortly.</p>
+                <div class="client-glass-card p-10 text-center">
+                    <p class="text-base font-semibold text-stone-800 dark:text-white">No menu items are available right now.</p>
+                    <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Please check back shortly.</p>
                 </div>
             @endif
 

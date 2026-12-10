@@ -11,7 +11,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="min-h-screen bg-white text-slate-900 rm-page-enter">
+<body class="min-h-screen bg-white text-stone-900 rm-page-enter">
 
     <main class="grid w-full min-h-screen lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
 
@@ -24,7 +24,7 @@
 
                 <a href="/" class="flex items-center gap-2.5">
 
-                    <div class="flex items-center justify-center bg-blue-500 rounded-full h-9 w-9">
+                    <div class="flex items-center justify-center bg-orange-500 rounded-full h-9 w-9 shadow-sm shadow-orange-200">
 
                         <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                             stroke-width="1.8">
@@ -34,15 +34,15 @@
 
                     </div>
 
-                    <span class="text-lg font-bold tracking-tight">
-                        RestoMenu<span class="text-blue-500">.</span>
+                    <span class="text-lg font-bold tracking-tight text-stone-900">
+                        RestoMenu<span class="text-orange-500">.</span>
                     </span>
 
                 </a>
 
                 <nav class="flex items-center gap-6 text-sm">
 
-                    <a href="/" class="transition text-slate-400 hover:text-blue-500">
+                    <a href="/" class="font-medium transition text-stone-500 hover:text-orange-600">
                         Home
                     </a>
 
@@ -55,16 +55,17 @@
 
                 <div class="mb-8">
 
-                    <p class="mb-3 text-xs font-semibold tracking-widest uppercase text-slate-400">
-                        Welcome Back
-                    </p>
+                    <span class="inline-flex items-center gap-2 px-3 py-1 mb-3 text-xs font-semibold tracking-wider text-orange-700 uppercase border border-orange-200 rounded-full bg-orange-50">
+                        <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
+                        Staff &amp; Admin Portal
+                    </span>
 
-                    <h1 class="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                        Sign in to your account<span class="text-blue-500">.</span>
+                    <h1 class="text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl">
+                        Sign in to your account<span class="text-orange-500">.</span>
                     </h1>
 
-                    <p class="mt-4 text-sm text-slate-400">
-                        Welcome back! Please enter your details.
+                    <p class="mt-3 text-sm text-stone-500">
+                        Welcome back! Please enter your details to manage RestoMenu.
                     </p>
 
                 </div>
@@ -87,17 +88,17 @@
                     <!-- EMAIL -->
                     <div class="mb-5">
 
-                        <label for="email" class="block mb-2 text-xs font-semibold text-slate-600">
+                        <label for="email" class="block mb-2 text-xs font-semibold text-stone-600">
                             Email Address
                         </label>
 
                         <input id="email" type="email" name="email" value="{{ old('email') }}" required
                             autofocus autocomplete="username" placeholder="Enter your email address"
-                            class="w-full rounded-xl border border-transparent
-                               bg-[#f3f6fa] px-4 py-3.5 text-sm text-slate-800
-                               outline-none transition placeholder:text-slate-400
-                               focus:border-blue-400 focus:bg-white
-                               focus:ring-4 focus:ring-blue-100
+                            class="w-full rounded-xl border border-stone-200
+                               bg-stone-50 px-4 py-3.5 text-sm text-stone-900
+                               outline-none transition placeholder:text-stone-400
+                               focus:border-orange-400 focus:bg-white
+                               focus:ring-4 focus:ring-orange-500/15
                                @error('email') border-red-400 @enderror">
 
                         @error('email')
@@ -112,13 +113,13 @@
 
                         <div class="flex items-center justify-between mb-2">
 
-                            <label for="password" class="text-xs font-semibold text-slate-600">
+                            <label for="password" class="text-xs font-semibold text-stone-600">
                                 Password
                             </label>
 
                             @if (Route::has('password.request'))
                                 <a href="{{ route('password.request') }}"
-                                    class="text-xs font-medium text-blue-500 hover:text-blue-700">
+                                    class="text-xs font-medium text-orange-600 hover:text-orange-700">
                                     Forgot password?
                                 </a>
                             @endif
@@ -129,17 +130,17 @@
 
                             <input id="password" type="password" name="password" required
                                 autocomplete="current-password" placeholder="Enter your password"
-                                class="w-full rounded-xl border border-transparent
-                                   bg-[#f3f6fa] px-4 py-3.5 pr-12 text-sm
-                                   text-slate-800 outline-none transition
-                                   placeholder:text-slate-400
-                                   focus:border-blue-400 focus:bg-white
-                                   focus:ring-4 focus:ring-blue-100
+                                class="w-full rounded-xl border border-stone-200
+                                   bg-stone-50 px-4 py-3.5 pr-12 text-sm
+                                   text-stone-900 outline-none transition
+                                   placeholder:text-stone-400
+                                   focus:border-orange-400 focus:bg-white
+                                   focus:ring-4 focus:ring-orange-500/15
                                    @error('password') border-red-400 @enderror">
 
                             <button type="button" data-password-toggle="password" aria-label="Show password"
                                 aria-pressed="false"
-                                class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-blue-500">
+                                class="absolute inset-y-0 right-0 flex items-center px-4 text-stone-400 hover:text-orange-600">
 
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                     stroke-width="1.7">
@@ -165,9 +166,9 @@
                         <label for="remember_me" class="flex items-center gap-2 cursor-pointer">
 
                             <input id="remember_me" type="checkbox" name="remember" @checked(old('remember'))
-                                class="w-4 h-4 text-blue-500 rounded border-slate-300 focus:ring-blue-400">
+                                class="w-4 h-4 text-orange-500 rounded border-stone-300 focus:ring-orange-400">
 
-                            <span class="text-xs text-slate-500">
+                            <span class="text-xs text-stone-500">
                                 Remember me
                             </span>
 
@@ -179,10 +180,10 @@
                     <!-- LOGIN BUTTON -->
                     <button type="submit"
                         class="group flex w-full items-center justify-center gap-2
-                           rounded-xl bg-[#258ee9] px-5 py-3.5
+                           rounded-xl bg-orange-500 px-5 py-3.5
                            text-sm font-semibold text-white
-                           shadow-sm shadow-blue-200 transition duration-200
-                           hover:bg-blue-600 active:scale-[0.99]">
+                           shadow-sm shadow-orange-200 transition duration-200
+                           hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 active:scale-[0.99]">
 
                         Log In
 
@@ -201,7 +202,7 @@
             <!-- FOOTER -->
             <footer class="pt-4 mt-auto">
 
-                <p class="text-center text-[11px] text-slate-400 lg:text-left">
+                <p class="text-center text-[11px] text-stone-400 lg:text-left">
                     © {{ date('Y') }} RestoMenu. All rights reserved.
                 </p>
 
@@ -212,7 +213,7 @@
 
 
         <!-- RIGHT: IMAGE SPACE -->
-        <section class="relative hidden overflow-hidden bg-[#edf4f5] lg:block">
+        <section class="relative hidden overflow-hidden bg-orange-50 lg:block">
 
             <!-- Restaurant Image -->
             <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=85"
