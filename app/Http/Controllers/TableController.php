@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Table;
+use App\Models\TableSession;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -16,15 +19,32 @@ class TableController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $resource = 'tables';
         $title = 'Table';
         $columns = ['name' => 'Name', 'capacity' => 'Capacity', 'status' => 'Status', 'qr_code_path' => 'QR code'];
         $fields = $this->formFields();
-        $records = Table::withCount('orders')->latest()->paginate(15);
+        $search = trim((string) $request->query('q', ''));
+        $filterStatus = (string) $request->query('status', '');
 
-        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records'));
+        $records = Table::withCount('orders')
+            ->with(['activeSession' => fn ($q) => $q->withSum('orders as active_total', 'subtotal')])
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->when(in_array($filterStatus, ['available', 'occupied', 'reserved', 'cleaning'], true), fn ($query) => $query->where('status', $filterStatus))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        $filters = [
+            'status' => [
+                'label' => 'All Statuses',
+                'value' => $filterStatus,
+                'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning'],
+            ],
+        ];
+
+        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
     }
 
     /**
@@ -40,13 +60,18 @@ class TableController extends Controller
      */
     public function store(Request $request)
     {
+        if ($request->has('name') && is_numeric($request->input('name'))) {
+            $request->merge(['name' => (string) (int) $request->input('name')]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'integer', 'min:1', 'unique:tables,name'],
             'capacity' => ['required', 'integer', 'min:1'],
-            'status' => ['sometimes', 'in:available,occupied,reserved'],
+            'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
+            'name.unique' => 'This table number already exists. Please choose another number.',
         ]);
         $data['name'] = (string) (int) $data['name'];
         $table = Table::create($data);
@@ -264,13 +289,18 @@ class TableController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $table = Table::findOrFail($id);
+        if ($request->has('name') && is_numeric($request->input('name'))) {
+            $request->merge(['name' => (string) (int) $request->input('name')]);
+        }
+
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'integer', 'min:1', 'unique:tables,name,'.$table->id],
             'capacity' => ['sometimes', 'required', 'integer', 'min:1'],
-            'status' => ['sometimes', 'in:available,occupied,reserved'],
+            'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
+            'name.unique' => 'This table number already exists. Please choose another number.',
         ]);
         if (isset($data['name'])) {
             $data['name'] = (string) (int) $data['name'];
@@ -289,11 +319,34 @@ class TableController extends Controller
     {
         $table = Table::findOrFail($id);
         $data = $request->validate([
-            'status' => ['required', 'in:available,occupied,reserved'],
+            'status' => ['required', 'in:available,occupied,reserved,cleaning'],
         ]);
         $table->update(['status' => $data['status']]);
 
         return redirect()->route('admin.tables')->with('success', "Table {$table->name} is now {$data['status']}.");
+    }
+
+    public function closeSession(Request $request, int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $nextStatus = $request->input('next_status', 'cleaning');
+        if (! in_array($nextStatus, ['cleaning', 'available'], true)) {
+            $nextStatus = 'cleaning';
+        }
+
+        DB::transaction(function () use ($table, $nextStatus) {
+            TableSession::where('table_id', $table->id)
+                ->where('status', 'active')
+                ->update([
+                    'status' => 'closed',
+                    'closed_at' => now(),
+                    'closed_by' => Auth::id(),
+                ]);
+
+            $table->update(['status' => $nextStatus]);
+        });
+
+        return redirect()->route('admin.tables')->with('success', "Session closed for Table {$table->name}; table marked {$nextStatus}.");
     }
 
     /**
@@ -316,17 +369,39 @@ class TableController extends Controller
     {
         $resource = 'tables';
         $title = 'Table';
-        $fields = $this->formFields();
+        $fields = $this->formFields($record);
 
         return view('admin.crud.form', compact('resource', 'title', 'fields', 'record'));
     }
 
-    private function formFields(): array
+    private function formFields(?Table $record = null): array
     {
-        return [
-            'name' => ['label' => 'Table Number', 'type' => 'number', 'required' => true, 'min' => '1', 'step' => '1'],
-            'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1'],
-            'status' => ['label' => 'Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved']],
+        $nameField = [
+            'label' => 'Table Number',
+            'type' => 'number',
+            'required' => true,
+            'min' => '1',
+            'step' => '1',
         ];
+        if (! $record) {
+            $nameField['default'] = (string) $this->nextTableNumber();
+        }
+
+        return [
+            'name' => $nameField,
+            'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1', 'default' => '4'],
+            'status' => ['label' => 'Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning']],
+        ];
+    }
+
+    private function nextTableNumber(): int
+    {
+        $maxNumber = Table::query()
+            ->pluck('name')
+            ->filter(fn ($name): bool => is_numeric($name) && (int) $name >= 1)
+            ->map(fn ($name): int => (int) $name)
+            ->max();
+
+        return ($maxNumber ?? 0) + 1;
     }
 }

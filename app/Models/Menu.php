@@ -9,11 +9,11 @@ class Menu extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'price', 'category', 'is_available', 'image_url'];
+    protected $fillable = ['name', 'description', 'price', 'category', 'is_available', 'stock_quantity', 'image_url'];
 
     protected function casts(): array
     {
-        return ['price' => 'decimal:2', 'is_available' => 'boolean'];
+        return ['price' => 'decimal:2', 'is_available' => 'boolean', 'stock_quantity' => 'integer'];
     }
 
     public function orderItems()

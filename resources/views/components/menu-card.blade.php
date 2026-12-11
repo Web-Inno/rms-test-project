@@ -30,6 +30,9 @@
     $categoryLabel = filled($menu->category) ? $menu->category : 'Uncategorized';
     $categoryKey = strtolower(trim($categoryLabel));
     $isAvailable = (bool) $menu->is_available;
+    $stockQty = $menu->stock_quantity !== null ? (int) $menu->stock_quantity : null;
+    $isOutOfStock = $stockQty !== null && $stockQty <= 0;
+    $canOrder = $isAvailable && ! $isOutOfStock;
 @endphp
 
 <article
@@ -54,11 +57,19 @@
             {{ $categoryLabel }}
         </span>
 
-        @unless ($isAvailable)
+        @if (! $isAvailable)
             <span class="absolute right-3 top-3 inline-flex items-center rounded-full bg-stone-900/85 px-2.5 py-1 text-xs font-medium text-white">
                 Unavailable
             </span>
-        @endunless
+        @elseif ($isOutOfStock)
+            <span class="absolute right-3 top-3 inline-flex items-center rounded-full bg-red-600/90 px-2.5 py-1 text-xs font-semibold text-white">
+                Out of stock
+            </span>
+        @elseif ($stockQty !== null && $stockQty <= 5)
+            <span class="absolute right-3 top-3 inline-flex items-center rounded-full bg-amber-500/95 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
+                Only {{ $stockQty }} left
+            </span>
+        @endif
     </div>
 
     <div class="flex flex-1 flex-col p-4 sm:p-5">
@@ -69,7 +80,7 @@
                 </a>
             </h2>
             <span class="shrink-0 text-base font-bold text-orange-600 dark:text-orange-400">
-                ${{ number_format((float) $menu->price, 2) }}
+                {{ number_format((float) $menu->price, 0) }} MMK
             </span>
         </div>
 
@@ -94,13 +105,13 @@
 
             <button
                 type="button"
-                @disabled(!$isAvailable)
-                class="inline-flex flex-1 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 {{ $isAvailable ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500' }}"
+                @disabled(!$canOrder)
+                class="inline-flex flex-1 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 {{ $canOrder ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500 dark:bg-stone-700 dark:text-stone-400' }}"
                 data-action="add-to-cart"
                 data-menu-id="{{ $menu->id }}"
                 aria-label="Add {{ $menu->name }} to cart"
             >
-                {{ $isAvailable ? 'Add to Cart' : 'Unavailable' }}
+                {{ ! $isAvailable ? 'Unavailable' : ($isOutOfStock ? 'Out of stock' : 'Add to Cart') }}
             </button>
         </div>
     </div>

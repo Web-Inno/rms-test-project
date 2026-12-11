@@ -44,6 +44,13 @@
                         @if ($record->table)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Table:</span> Table {{ $record->table->name }}</p>
                         @endif
+                        @if ($record->session)
+                            <p>
+                                <span class="font-semibold text-slate-900 dark:text-white">Dining Session:</span>
+                                #{{ $record->session->id }} (Code {{ $record->session->join_code }} · {{ ucfirst($record->session->status) }})
+                                — Session Total: {{ number_format((float) $record->session->orders->where('status', '!=', 'cancelled')->sum('subtotal'), 0) }} MMK
+                            </p>
+                        @endif
                         @if ($record->customer_name)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Customer:</span> {{ $record->customer_name }}</p>
                         @endif
@@ -55,6 +62,12 @@
                         @endif
                         <p><span class="font-semibold text-slate-900 dark:text-white">Payment Method:</span> {{ strtoupper($record->payment_method ?? 'mmqr') }}</p>
                         <p><span class="font-semibold text-slate-900 dark:text-white">Transaction Ref:</span> {{ $record->payment_reference ?: '—' }}</p>
+                        @if ($record->paymentReviewer)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Reviewed By:</span> {{ $record->paymentReviewer->name }} ({{ $record->payment_reviewed_at?->format('M j, H:i') }})</p>
+                        @endif
+                        @if ($record->cashCollector)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Cash Collected By:</span> {{ $record->cashCollector->name }} at {{ ucfirst($record->cash_collection_point ?? 'counter') }} ({{ $record->cash_collected_at?->format('M j, H:i') }})</p>
+                        @endif
                         @if ($record->rejection_reason)
                             <p class="rounded-lg bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                                 <span class="font-semibold">Rejection / Refund Reason:</span> {{ $record->rejection_reason }}
@@ -135,14 +148,30 @@
                         @foreach ($record->items as $item)
                             <li class="flex justify-between gap-3 py-2">
                                 <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
-                                <span class="font-medium">${{ number_format((float) $item->unit_price * $item->quantity, 2) }}</span>
+                                <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
                             </li>
                         @endforeach
                     </ul>
-                    <p class="mt-3 flex justify-between border-t border-stone-200/70 pt-3 text-sm font-bold text-stone-900 dark:border-stone-700/60 dark:text-white">
-                        <span>Subtotal</span>
-                        <span class="text-orange-600 dark:text-orange-400">${{ number_format((float) $record->subtotal, 2) }}</span>
-                    </p>
+                    @php
+                        $itemsSubtotal = $record->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+                        $deliveryFee = (float) ($record->delivery_fee ?? 0);
+                    @endphp
+                    <div class="mt-3 space-y-1.5 border-t border-stone-200/70 pt-3 text-sm dark:border-stone-700/60">
+                        <p class="flex justify-between text-slate-600 dark:text-slate-300">
+                            <span>Items Subtotal</span>
+                            <span class="font-medium">{{ number_format($itemsSubtotal, 0) }} MMK</span>
+                        </p>
+                        @if ($deliveryFee > 0 || $record->order_type === 'delivery')
+                            <p class="flex justify-between text-slate-600 dark:text-slate-300">
+                                <span>Delivery Fee</span>
+                                <span class="font-medium">{{ number_format($deliveryFee, 0) }} MMK</span>
+                            </p>
+                        @endif
+                        <p class="flex justify-between pt-1 text-base font-bold text-stone-900 dark:text-white">
+                            <span>Total</span>
+                            <span class="text-orange-600 dark:text-orange-400">{{ number_format((float) $record->subtotal, 0) }} MMK</span>
+                        </p>
+                    </div>
                 </section>
             @endif
 
@@ -151,11 +180,11 @@
                     @php
                         $value = $field['type'] === 'password'
                             ? ''
-                            : old($name, $record?->{$name} ?? ($name === 'is_available' ? true : null));
+                            : old($name, $record?->{$name} ?? ($field['default'] ?? ($name === 'is_available' ? true : null)));
                         $isFullWidth = in_array($field['type'], ['textarea', 'file', 'checkbox'], true) || count($fields) === 1;
                         $inputClasses = 'w-full rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-sm text-stone-900 backdrop-blur outline-none transition placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100 dark:placeholder:text-stone-500';
                     @endphp
-                    <div class="{{ $isFullWidth ? 'sm:col-span-2' : '' }}">
+                    <div class="{{ $isFullWidth ? 'sm:col-span-2' : '' }}" data-field-name="{{ $name }}">
                         @if ($field['type'] === 'checkbox')
                             <label class="admin-glass-subcard flex cursor-pointer items-center justify-between gap-4 p-4">
                                 <div>
@@ -384,6 +413,33 @@
                     if (event.key === 'Escape') closePanel();
                 });
             });
+
+            // Dynamic order form visibility based on Order Type & Payment/Order Status
+            const orderTypeSelect = document.getElementById('order_type');
+            if (orderTypeSelect) {
+                const tableField = document.querySelector('[data-field-name="table_id"]');
+                const addressField = document.querySelector('[data-field-name="delivery_address"]');
+                const rejectionField = document.querySelector('[data-field-name="rejection_reason"]');
+                const paymentStatusSelect = document.getElementById('payment_status');
+                const orderStatusSelect = document.getElementById('status');
+
+                const syncOrderFormFields = () => {
+                    const type = orderTypeSelect.value;
+                    if (tableField) tableField.classList.toggle('hidden', type !== 'dine_in');
+                    if (addressField) addressField.classList.toggle('hidden', type !== 'delivery');
+                    if (rejectionField) {
+                        const isRejectedOrCancelled =
+                            paymentStatusSelect?.value === 'rejected_refunded' ||
+                            orderStatusSelect?.value === 'cancelled';
+                        rejectionField.classList.toggle('hidden', !isRejectedOrCancelled);
+                    }
+                };
+
+                orderTypeSelect.addEventListener('change', syncOrderFormFields);
+                paymentStatusSelect?.addEventListener('change', syncOrderFormFields);
+                orderStatusSelect?.addEventListener('change', syncOrderFormFields);
+                syncOrderFormFields();
+            }
         });
     </script>
 @endsection

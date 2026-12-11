@@ -1,6 +1,7 @@
 @props([
     'tableName' => null,
     'tableToken' => null,
+    'hasActiveSession' => false,
 ])
 
 @php
@@ -29,6 +30,7 @@
         id="cart-drawer-panel"
         class="fixed inset-y-0 right-0 z-10 flex h-full w-full max-w-md translate-x-full flex-col border-l border-orange-200/60 bg-white/85 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-out dark:border-orange-500/20 dark:bg-stone-900/85 dark:text-stone-100"
         data-cart-container="drawer"
+        data-has-active-session="{{ $hasActiveSession ? '1' : '0' }}"
         data-store-open="{{ $storeIsOpen ? '1' : '0' }}"
         data-delivery-fee="{{ number_format($deliveryFee, 2, '.', '') }}"
         data-min-delivery-order="{{ number_format($minDeliveryOrder, 2, '.', '') }}"
@@ -122,20 +124,52 @@
             <div class="mt-5 space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800" data-checkout-fields>
                 @if (empty($tableToken))
                     <div>
-                        <label for="cart-order-type" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                        <label id="cart-order-type-label" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                             Order Type
                         </label>
-                        <select
-                            id="cart-order-type"
-                            data-cart-order-type
-                            class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
-                        >
-                            <option value="delivery" selected>Home Delivery</option>
-                            <option value="pickup">Counter Pickup</option>
-                        </select>
+                        <div class="relative" data-cart-orange-select>
+                            <input id="cart-order-type" type="hidden" value="delivery" data-cart-order-type data-orange-select-input>
+                            <button
+                                type="button"
+                                aria-labelledby="cart-order-type-label"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                data-orange-select-trigger
+                                class="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-800 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                            >
+                                <span data-orange-select-label>Home Delivery</span>
+                                <svg class="h-4 w-4 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div
+                                role="listbox"
+                                data-orange-select-menu
+                                class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
+                            >
+                                <button
+                                    type="button"
+                                    role="option"
+                                    data-orange-select-option="delivery"
+                                    data-orange-select-text="Home Delivery"
+                                    class="flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition"
+                                >
+                                    <span>Home Delivery</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="option"
+                                    data-orange-select-option="pickup"
+                                    data-orange-select-text="Counter Pickup"
+                                    class="mt-0.5 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-200 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
+                                >
+                                    <span>Counter Pickup</span>
+                                </button>
+                            </div>
+                        </div>
                         @if ($minDeliveryOrder > 0)
                             <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400" data-cart-min-delivery-hint>
-                                Minimum order for delivery: ${{ number_format($minDeliveryOrder, 2) }}
+                                Minimum order for delivery: {{ number_format($minDeliveryOrder, 0) }} MMK
                             </p>
                         @endif
                     </div>
@@ -165,32 +199,111 @@
                                 class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                             >
                         </div>
-                        <div data-cart-address-wrapper>
-                            <label for="cart-delivery-address" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                Delivery Address <span class="text-red-500">*</span>
-                            </label>
-                            <textarea
-                                id="cart-delivery-address"
-                                rows="2"
-                                data-cart-delivery-address
-                                placeholder="Street, township, building / landmark..."
-                                class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
-                            ></textarea>
+                        <div class="space-y-2.5" data-cart-address-wrapper>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div>
+                                    <label for="cart-mm-region" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                        State / Region
+                                    </label>
+                                    <select
+                                        id="cart-mm-region"
+                                        data-cart-mm-region
+                                        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
+                                    >
+                                        <option value="">Loading regions...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="cart-mm-township" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                        Township
+                                    </label>
+                                    <select
+                                        id="cart-mm-township"
+                                        data-cart-mm-township
+                                        disabled
+                                        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
+                                    >
+                                        <option value="">Select region first</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="cart-delivery-address" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                    Street / Building / Landmark <span class="text-red-500">*</span>
+                                </label>
+                                <textarea
+                                    id="cart-delivery-address"
+                                    rows="2"
+                                    data-cart-delivery-address
+                                    placeholder="No., street, ward, building / landmark..."
+                                    class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
+                                ></textarea>
+                            </div>
                         </div>
                     </div>
                 @else
                     <div>
-                        <label for="cart-payment-method" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                        <label id="cart-payment-method-label" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                             Payment Method
                         </label>
-                        <select
-                            id="cart-payment-method"
-                            data-cart-payment-method
-                            class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
+                        <div class="relative" data-cart-orange-select>
+                            <input id="cart-payment-method" type="hidden" value="mmqr" data-cart-payment-method data-orange-select-input>
+                            <button
+                                type="button"
+                                aria-labelledby="cart-payment-method-label"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                data-orange-select-trigger
+                                class="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-800 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                            >
+                                <span data-orange-select-label>MMQR Scan Payment</span>
+                                <svg class="h-4 w-4 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div
+                                role="listbox"
+                                data-orange-select-menu
+                                class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
+                            >
+                                <button
+                                    type="button"
+                                    role="option"
+                                    data-orange-select-option="mmqr"
+                                    data-orange-select-text="MMQR Scan Payment"
+                                    class="flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition"
+                                >
+                                    <span>MMQR Scan Payment</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="option"
+                                    data-orange-select-option="cash"
+                                    data-orange-select-text="Pay at Counter / Cash"
+                                    class="mt-0.5 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-200 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
+                                >
+                                    <span>Pay at Counter / Cash</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="{{ $hasActiveSession ? '' : 'hidden' }}" data-cart-session-wrapper>
+                        <label for="cart-session-code" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                            Table Session Code <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            id="cart-session-code"
+                            type="text"
+                            inputmode="numeric"
+                            maxlength="8"
+                            data-cart-session-code
+                            placeholder="4-digit code from first device at this table"
+                            class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                         >
-                            <option value="mmqr" selected>MMQR Scan Payment</option>
-                            <option value="cash">Pay at Counter / Cash</option>
-                        </select>
+                        <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
+                            This table has an active dining session. Enter the 4-digit code shown on the table's first order.
+                        </p>
                     </div>
                 @endif
 
@@ -214,7 +327,7 @@
                             <p class="text-xs font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">MMQR Scan Payment</p>
                             <p class="text-[11px] text-stone-600 dark:text-stone-300">Scan to pay, then upload slip or enter transaction ID.</p>
                         </div>
-                        <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300" data-cart-qr-amount>$0.00</span>
+                        <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300" data-cart-qr-amount>0 MMK</span>
                     </div>
 
                     @if ($paymentQrUrl)
@@ -268,11 +381,11 @@
             </div>
             <div class="mt-1 hidden items-center justify-between text-sm text-stone-600 dark:text-stone-400" data-cart-delivery-fee-row>
                 <span>Delivery fee</span>
-                <span class="font-medium text-stone-900 dark:text-white" data-cart-delivery-fee>$0.00</span>
+                <span class="font-medium text-stone-900 dark:text-white" data-cart-delivery-fee>0 MMK</span>
             </div>
             <div class="mt-1.5 flex items-center justify-between text-base font-bold text-stone-900 dark:text-white">
                 <span>Total</span>
-                <span class="text-orange-600 dark:text-orange-400" data-cart-total-price>$0.00</span>
+                <span class="text-orange-600 dark:text-orange-400" data-cart-total-price>0 MMK</span>
             </div>
 
             <div class="mt-4 flex items-center gap-2">

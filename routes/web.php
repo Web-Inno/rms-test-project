@@ -4,10 +4,12 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestMenuController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentSettingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\AdminMiddleware;
@@ -99,6 +101,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/tables/{id}/qr/generate', [TableController::class, 'generateQr'])->name('tables.qr.generate');
         Route::get('/tables/{id}/qr/print', [TableController::class, 'printQr'])->name('tables.qr.print');
         Route::patch('/tables/{id}/status', [TableController::class, 'updateStatus'])->name('tables.status');
+        Route::post('/tables/{id}/close-session', [TableController::class, 'closeSession'])->name('tables.close-session');
         Route::get('/tables/{id}/edit', [TableController::class, 'edit'])->name('tables.edit');
         Route::put('/tables/{id}', [TableController::class, 'update'])->name('tables.update');
         Route::delete('/tables/{id}', [TableController::class, 'destroy'])->name('tables.destroy');
@@ -106,13 +109,29 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/orders', [OrderController::class, 'index'])->name('orders');
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::patch('/orders/{id}/payment', [OrderController::class, 'reviewPayment'])->name('orders.payment.review');
+        Route::patch('/orders/{id}/collect-cash', [OrderController::class, 'collectCash'])->name('orders.collect-cash');
         Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
         Route::put('/orders/{id}', [OrderController::class, 'update'])->name('orders.update');
         Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
+        Route::get('/settings', [SettingsController::class, 'general'])->name('settings');
+        Route::get('/settings/general', [SettingsController::class, 'general'])->name('settings.general');
+        Route::post('/settings/general', [SettingsController::class, 'updateGeneral'])->name('settings.general.update');
+        Route::get('/settings/payments', [SettingsController::class, 'payments'])->name('settings.payments');
+        Route::get('/settings/operations', [SettingsController::class, 'operations'])->name('settings.operations');
+        Route::get('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
+        Route::post('/settings/appearance', [SettingsController::class, 'updateAppearance'])->name('settings.appearance.update');
+        Route::get('/settings/notifications', [SettingsController::class, 'notifications'])->name('settings.notifications');
+        Route::post('/settings/notifications', [PaymentSettingController::class, 'updateNotificationSettings'])->name('settings.notifications.update');
+
         Route::get('/payment-qr', [PaymentSettingController::class, 'index'])->name('payment-qr');
         Route::post('/payment-qr', [PaymentSettingController::class, 'update'])->name('payment-qr.update');
         Route::post('/payment-qr/settings', [PaymentSettingController::class, 'updateStoreSettings'])->name('store-settings.update');
+
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
 
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');

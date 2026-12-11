@@ -6,9 +6,12 @@ use App\Models\Menu;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\Table;
+use App\Models\TableSession;
+use App\Services\StaffNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,7 +22,9 @@ class OrderController extends Controller
 {
     public function edit(int $id): View
     {
-        return $this->resourceForm(Order::findOrFail($id));
+        return $this->resourceForm(
+            Order::with(['table', 'session.orders', 'items.menu', 'paymentReviewer', 'cashCollector'])->findOrFail($id)
+        );
     }
 
     /**
@@ -28,7 +33,11 @@ class OrderController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
-        $orders = Order::with(['table', 'items.menu'])
+        $filterOrderType = (string) $request->query('order_type', '');
+        $filterPaymentStatus = (string) $request->query('payment_status', '');
+        $filterStatus = (string) $request->query('status', '');
+
+        $orders = Order::with(['table', 'session', 'items.menu', 'paymentReviewer', 'cashCollector'])
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
                 $query->where('order_number', 'like', "%{$search}%")
                     ->orWhere('status', 'like', "%{$search}%")
@@ -38,22 +47,43 @@ class OrderController extends Controller
                     ->orWhere('customer_phone', 'like', "%{$search}%")
                     ->orWhereHas('table', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"));
             }))
+            ->when(in_array($filterOrderType, ['dine_in', 'delivery', 'pickup'], true), fn (Builder $query) => $query->where('order_type', $filterOrderType))
+            ->when(in_array($filterPaymentStatus, ['pending', 'verified', 'rejected_refunded'], true), fn (Builder $query) => $query->where('payment_status', $filterPaymentStatus))
+            ->when(in_array($filterStatus, ['pending', 'in_progress', 'out_for_delivery', 'completed', 'cancelled'], true), fn (Builder $query) => $query->where('status', $filterStatus))
             ->latest()
             ->paginate(15)
             ->withQueryString();
         $resource = 'orders';
         $title = 'Order';
         $columns = [
-            'order_number' => 'Order number',
-            'order_type' => 'Type & Destination',
+            'order_number' => 'Order',
+            'order_type' => 'Customer / Table',
+            'items_summary' => 'Items',
             'payment_status' => 'Payment',
             'status' => 'Status',
-            'subtotal' => 'Subtotal',
+            'subtotal' => 'Total',
         ];
         $fields = $this->formFields();
         $records = $orders;
+        $filters = [
+            'order_type' => [
+                'label' => 'All Types',
+                'value' => $filterOrderType,
+                'options' => ['dine_in' => 'Dine-in', 'delivery' => 'Delivery', 'pickup' => 'Pickup'],
+            ],
+            'payment_status' => [
+                'label' => 'All Payments',
+                'value' => $filterPaymentStatus,
+                'options' => ['pending' => 'Pending / Unpaid', 'verified' => 'Verified / Paid', 'rejected_refunded' => 'Rejected & Refunded'],
+            ],
+            'status' => [
+                'label' => 'All Statuses',
+                'value' => $filterStatus,
+                'options' => ['pending' => 'Pending', 'in_progress' => 'In progress', 'out_for_delivery' => 'Out for delivery', 'completed' => 'Completed', 'cancelled' => 'Cancelled'],
+            ],
+        ];
 
-        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search'));
+        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
     }
 
     /**
@@ -65,6 +95,7 @@ class OrderController extends Controller
 
         $data = $request->validate([
             'table_token' => ['nullable', 'exists:tables,public_token'],
+            'session_join_code' => ['nullable', 'string', 'max:8'],
             'order_type' => ['nullable', 'in:dine_in,pickup,delivery'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'customer_phone' => ['nullable', 'string', 'max:40'],
@@ -142,10 +173,25 @@ class OrderController extends Controller
                 $menus = Menu::query()
                     ->whereIn('id', collect($data['items'])->pluck('menu_id'))
                     ->where('is_available', true)
+                    ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
                 $selectedMenuIds = collect($data['items'])->pluck('menu_id')->unique();
                 abort_if($selectedMenuIds->diff($menus->keys())->isNotEmpty(), 422, 'One or more selected menu items are unavailable.');
+
+                $requestedQuantities = collect($data['items'])
+                    ->groupBy('menu_id')
+                    ->map(fn ($rows) => (int) collect($rows)->sum('quantity'));
+
+                foreach ($requestedQuantities as $menuId => $requestedQty) {
+                    $menu = $menus->get((int) $menuId);
+                    if ($menu && $menu->stock_quantity !== null && $requestedQty > (int) $menu->stock_quantity) {
+                        $message = (int) $menu->stock_quantity <= 0
+                            ? "{$menu->name} is currently out of stock."
+                            : "Only {$menu->stock_quantity} {$menu->name} left in stock.";
+                        abort(422, $message);
+                    }
+                }
 
                 $lineItems = collect($data['items'])->map(function (array $item) use ($menus) {
                     $menu = $menus->get($item['menu_id']);
@@ -164,18 +210,46 @@ class OrderController extends Controller
                     abort_if(
                         $minDeliveryOrder > 0 && $itemsSubtotal < $minDeliveryOrder,
                         422,
-                        'Minimum order for delivery is $'.number_format($minDeliveryOrder, 2).'.'
+                        'Minimum order for delivery is '.number_format($minDeliveryOrder, 0).' MMK.'
                     );
                     $deliveryFee = Setting::deliveryFee();
                 }
 
+                $tableSession = null;
+                if ($table && $orderType === 'dine_in') {
+                    $lockedTable = Table::where('id', $table->id)->lockForUpdate()->firstOrFail();
+                    $activeSession = TableSession::where('table_id', $lockedTable->id)
+                        ->where('status', 'active')
+                        ->lockForUpdate()
+                        ->latest('id')
+                        ->first();
+
+                    if ($activeSession) {
+                        $providedCode = trim((string) ($data['session_join_code'] ?? ''));
+                        if ($providedCode === '' || ! hash_equals($activeSession->join_code, $providedCode)) {
+                            throw ValidationException::withMessages([
+                                'session_join_code' => ['This table has an active dining session. Enter the 4-digit session code to join.'],
+                            ]);
+                        }
+                        $tableSession = $activeSession;
+                    } else {
+                        $tableSession = TableSession::create([
+                            'table_id' => $lockedTable->id,
+                            'join_code' => TableSession::generateJoinCode(),
+                            'status' => 'active',
+                            'opened_at' => now(),
+                        ]);
+                    }
+                }
+
                 $order = Order::create([
                     'table_id' => $table?->id,
+                    'table_session_id' => $tableSession?->id,
                     'order_type' => $orderType,
                     'customer_name' => $data['customer_name'] ?? null,
                     'customer_phone' => $data['customer_phone'] ?? null,
                     'delivery_address' => $data['delivery_address'] ?? null,
-                    'order_number' => 'ORD-'.Str::upper(Str::random(10)),
+                    'order_number' => $this->generateShortOrderNumber(),
                     'status' => 'pending',
                     'subtotal' => $itemsSubtotal + $deliveryFee,
                     'delivery_fee' => $deliveryFee,
@@ -187,9 +261,22 @@ class OrderController extends Controller
                 ]);
                 $order->items()->createMany($lineItems->all());
 
+                foreach ($requestedQuantities as $menuId => $requestedQty) {
+                    $menu = $menus->get((int) $menuId);
+                    if ($menu && $menu->stock_quantity !== null) {
+                        $menu->decrement('stock_quantity', $requestedQty);
+                        $menu->refresh();
+                        if ((int) $menu->stock_quantity <= 5) {
+                            StaffNotificationService::notifyLowStock($menu, $order->id);
+                        }
+                    }
+                }
+
                 if ($table && in_array($table->status, ['available', 'reserved'], true)) {
                     $table->update(['status' => 'occupied']);
                 }
+
+                StaffNotificationService::notifyOrderPlaced($order);
 
                 return $order;
             });
@@ -201,7 +288,12 @@ class OrderController extends Controller
             throw $e;
         }
 
-        return response()->json($order->load('items.menu'), 201);
+        $order->load(['items.menu', 'table', 'session']);
+
+        return response()->json(array_merge($order->toArray(), [
+            'table_name' => $order->table?->name,
+            'session_join_code' => $order->session?->join_code,
+        ]), 201);
     }
 
     /**
@@ -253,6 +345,7 @@ class OrderController extends Controller
             'payment_status' => $order->payment_status,
             'rejection_reason' => $order->rejection_reason,
             'table_name' => $order->table?->name,
+            'session_join_code' => $order->session?->join_code,
             'updated_at' => $order->updated_at?->toIso8601String(),
         ]);
     }
@@ -288,6 +381,9 @@ class OrderController extends Controller
     public function reviewPayment(Request $request, int $id): RedirectResponse
     {
         $order = Order::findOrFail($id);
+        abort_if($order->status === 'cancelled', 422, 'Cannot review payment for a cancelled order.');
+        abort_if($order->payment_method === 'cash', 422, 'Use cash collection for cash orders.');
+
         $data = $request->validate([
             'action' => ['required', 'in:accept,reject_refund'],
             'rejection_reason' => ['nullable', 'string', 'max:500'],
@@ -299,21 +395,57 @@ class OrderController extends Controller
                 'status' => $order->status === 'pending' ? 'in_progress' : $order->status,
                 'rejection_reason' => null,
                 'payment_reviewed_at' => now(),
+                'payment_reviewed_by' => Auth::id(),
             ]);
+
+            StaffNotificationService::notifyPaymentApproved($order);
 
             return redirect()->back()->with('success', "Payment verified and order {$order->order_number} accepted.");
         }
 
-        $order->update([
-            'payment_status' => 'rejected_refunded',
-            'status' => 'cancelled',
-            'rejection_reason' => filled($data['rejection_reason'] ?? null)
-                ? trim((string) $data['rejection_reason'])
-                : 'Payment could not be verified. Refund initiated.',
-            'payment_reviewed_at' => now(),
-        ]);
+        $shouldRestoreStock = $order->stock_restored_at === null;
+
+        DB::transaction(function () use ($order, $data, $shouldRestoreStock) {
+            $order->update([
+                'payment_status' => 'rejected_refunded',
+                'status' => 'cancelled',
+                'rejection_reason' => filled($data['rejection_reason'] ?? null)
+                    ? trim((string) $data['rejection_reason'])
+                    : 'Payment could not be verified. Refund initiated.',
+                'payment_reviewed_at' => now(),
+                'payment_reviewed_by' => Auth::id(),
+            ]);
+
+            if ($shouldRestoreStock) {
+                $this->restoreOrderStock($order);
+            }
+
+            StaffNotificationService::notifyPaymentRejected($order);
+        });
 
         return redirect()->back()->with('success', "Order {$order->order_number} rejected and marked for refund.");
+    }
+
+    public function collectCash(Request $request, int $id): RedirectResponse
+    {
+        $order = Order::findOrFail($id);
+        abort_if($order->payment_method !== 'cash', 422, 'Cash collection only applies to cash orders.');
+        abort_if($order->status === 'cancelled', 422, 'Cannot collect cash for a cancelled order.');
+        abort_if($order->payment_status === 'verified', 422, 'Cash has already been collected for this order.');
+
+        $data = $request->validate([
+            'collection_point' => ['nullable', 'in:counter,table'],
+        ]);
+
+        $point = $data['collection_point'] ?? 'counter';
+        $order->update([
+            'payment_status' => 'verified',
+            'cash_collected_by' => Auth::id(),
+            'cash_collected_at' => now(),
+            'cash_collection_point' => $point,
+        ]);
+
+        return redirect()->back()->with('success', "Cash collected ({$point}) for order {$order->order_number}.");
     }
 
     public function updateStatus(Request $request, int $id): RedirectResponse
@@ -322,9 +454,51 @@ class OrderController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:pending,in_progress,out_for_delivery,completed,cancelled'],
         ]);
-        $order->update(['status' => $data['status']]);
+
+        $advancingKitchen = in_array($data['status'], ['in_progress', 'out_for_delivery', 'completed'], true);
+        if ($advancingKitchen && $order->payment_status !== 'verified') {
+            return redirect()->back()->withErrors([
+                'status' => 'Verify or collect payment before accepting or preparing this order.',
+            ]);
+        }
+
+        $wasCancelled = $order->status === 'cancelled';
+        $shouldRestoreStock = $order->stock_restored_at === null && $data['status'] === 'cancelled';
+        DB::transaction(function () use ($order, $data, $shouldRestoreStock, $wasCancelled) {
+            $order->update(['status' => $data['status']]);
+            if ($shouldRestoreStock) {
+                $this->restoreOrderStock($order);
+            }
+            if (! $wasCancelled && $data['status'] === 'cancelled') {
+                StaffNotificationService::notifyOrderCancelled($order);
+            }
+        });
 
         return redirect()->route('admin.orders')->with('success', "Order {$order->order_number} marked as ".str_replace('_', ' ', $data['status']).'.');
+    }
+
+    private function generateShortOrderNumber(): string
+    {
+        do {
+            $code = 'ORD-'.str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+        } while (Order::where('order_number', $code)->exists());
+
+        return $code;
+    }
+
+    private function restoreOrderStock(Order $order): void
+    {
+        if ($order->stock_restored_at !== null) {
+            return;
+        }
+
+        $order->loadMissing('items.menu');
+        foreach ($order->items as $item) {
+            if ($item->menu && $item->menu->stock_quantity !== null) {
+                $item->menu->increment('stock_quantity', (int) $item->quantity);
+            }
+        }
+        $order->forceFill(['stock_restored_at' => now()])->save();
     }
 
     /**

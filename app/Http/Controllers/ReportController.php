@@ -37,44 +37,44 @@ class ReportController extends Controller
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Summary']));
-        $writer->addRow(Row::fromValues(['Total Revenue', number_format($report['summary']['total_revenue'], 2, '.', '')]));
+        $writer->addRow(Row::fromValues(['Total Revenue (MMK)', number_format($report['summary']['total_revenue'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Total Orders (Active)', $report['summary']['total_orders']]));
-        $writer->addRow(Row::fromValues(['Average Order Value', number_format($report['summary']['average_order_value'], 2, '.', '')]));
+        $writer->addRow(Row::fromValues(['Average Order Value (MMK)', number_format($report['summary']['average_order_value'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Completed Orders', $report['summary']['completed_orders']]));
-        $writer->addRow(Row::fromValues(['Completed Revenue', number_format($report['summary']['completed_revenue'], 2, '.', '')]));
+        $writer->addRow(Row::fromValues(['Completed Revenue (MMK)', number_format($report['summary']['completed_revenue'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Cancelled Orders', $report['summary']['cancelled_orders']]));
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Period Breakdown']));
-        $writer->addRow(Row::fromValues(['Period', 'Orders', 'Revenue']));
+        $writer->addRow(Row::fromValues(['Period', 'Orders', 'Revenue (MMK)']));
         foreach ($report['breakdown'] as $row) {
             $writer->addRow(Row::fromValues([
                 $row['label'],
                 $row['orders_count'],
-                number_format($row['revenue'], 2, '.', ''),
+                number_format($row['revenue'], 0, '.', ''),
             ]));
         }
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Top Selling Items']));
-        $writer->addRow(Row::fromValues(['Dish', 'Quantity Sold', 'Revenue']));
+        $writer->addRow(Row::fromValues(['Dish', 'Quantity Sold', 'Revenue (MMK)']));
         foreach ($report['topItems'] as $item) {
             $writer->addRow(Row::fromValues([
                 $item['name'],
                 $item['quantity'],
-                number_format($item['revenue'], 2, '.', ''),
+                number_format($item['revenue'], 0, '.', ''),
             ]));
         }
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Order Details']));
-        $writer->addRow(Row::fromValues(['Order Number', 'Table', 'Status', 'Subtotal', 'Created At']));
+        $writer->addRow(Row::fromValues(['Order Number', 'Table', 'Status', 'Subtotal (MMK)', 'Created At']));
         foreach ($report['orders'] as $order) {
             $writer->addRow(Row::fromValues([
                 $order->order_number,
                 $order->table?->name ? 'Table '.$order->table->name : 'Notice board / Walk-in',
                 ucfirst(str_replace('_', ' ', $order->status)),
-                number_format((float) $order->subtotal, 2, '.', ''),
+                number_format((float) $order->subtotal, 0, '.', ''),
                 $order->created_at?->format('Y-m-d H:i:s') ?? '',
             ]));
         }

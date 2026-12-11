@@ -48,6 +48,7 @@
             'category' => $categoryLabel,
             'categoryKey' => strtolower(trim($categoryLabel)),
             'is_available' => (bool) $menu->is_available,
+            'stock_quantity' => $menu->stock_quantity !== null ? (int) $menu->stock_quantity : null,
             'image_url' => $resolveImageUrl($menu->image_url ?? null),
         ];
     })->values();
@@ -60,8 +61,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
-        $pageTitle = $title ?? ($tableName ? "RestoMenu · Table {$tableName}" : 'RestoMenu · Freshly Prepared Restaurant Menu');
-        $pageDescription = $metaDescription ?: 'Explore RestoMenu dishes, daily chef specials, categories, and order directly from your table.';
+        $siteName = \App\Models\Setting::siteName();
+        $pageTitle = $title ?? ($tableName ? "{$siteName} · Table {$tableName}" : "{$siteName} · Freshly Prepared Restaurant Menu");
+        $pageDescription = $metaDescription ?: "Explore {$siteName} dishes, daily chef specials, categories, and order directly from your table.";
     @endphp
     <title>{{ $pageTitle }}</title>
     <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($pageDescription), 160) }}">
@@ -93,6 +95,7 @@
 <body class="min-h-screen overflow-x-clip bg-transparent font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
     <div aria-hidden="true" class="client-glass-bg pointer-events-none fixed inset-0 -z-10"></div>
     <div id="menu-app" class="flex min-h-screen flex-col overflow-x-clip" data-table-name="{{ $tableName ?? '' }}" data-table-token="{{ $tableToken ?? '' }}" data-placeholder-image="{{ $placeholderImage }}">
+        <x-festival-overlay />
         <x-header />
 
         <div class="flex-1">

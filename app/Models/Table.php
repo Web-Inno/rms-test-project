@@ -37,4 +37,14 @@ class Table extends Model
     {
         return $this->hasMany(Order::class);
     }
+
+    public function sessions()
+    {
+        return $this->hasMany(TableSession::class);
+    }
+
+    public function activeSession()
+    {
+        return $this->hasOne(TableSession::class)->where('status', 'active')->latestOfMany('id');
+    }
 }

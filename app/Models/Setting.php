@@ -15,6 +15,13 @@ class Setting extends Model
     public const STORE_OPEN_KEY = 'store_is_open';
     public const DELIVERY_FEE_KEY = 'delivery_fee';
     public const MIN_DELIVERY_ORDER_KEY = 'min_delivery_order';
+    public const NOTIFICATION_SOUND_ENABLED_KEY = 'notification_sound_enabled';
+    public const DEFAULT_NOTIFICATION_SOUND_KEY = 'default_notification_sound';
+    public const SITE_NAME_KEY = 'site_name';
+    public const SITE_LOGO_KEY = 'site_logo_path';
+    public const CONTACT_PHONE_KEY = 'contact_phone';
+    public const CONTACT_EMAIL_KEY = 'contact_email';
+    public const CONTACT_ADDRESS_KEY = 'contact_address';
 
     public static function getValue(string $key, ?string $default = null): ?string
     {
@@ -70,5 +77,66 @@ class Setting extends Model
     public static function minDeliveryOrder(): float
     {
         return max(0.0, (float) static::getValue(self::MIN_DELIVERY_ORDER_KEY, '0'));
+    }
+
+    public static function notificationSoundEnabled(): bool
+    {
+        return static::getValue(self::NOTIFICATION_SOUND_ENABLED_KEY, '1') === '1';
+    }
+
+    public static function defaultNotificationSound(): ?string
+    {
+        $sounds = UserNotificationPreference::availableSounds();
+        if ($sounds === []) {
+            return null;
+        }
+
+        $configured = static::getValue(self::DEFAULT_NOTIFICATION_SOUND_KEY);
+        $resolved = UserNotificationPreference::resolveSoundKey($configured, $sounds);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        if (isset($sounds['chime.wav'])) {
+            return 'chime.wav';
+        }
+
+        return array_key_first($sounds);
+    }
+
+    public static function siteName(): string
+    {
+        return static::getValue(self::SITE_NAME_KEY, 'RestoMenu') ?: 'RestoMenu';
+    }
+
+    public static function siteLogoPath(): ?string
+    {
+        $configured = static::getValue(self::SITE_LOGO_KEY);
+
+        return $configured && Storage::disk('public')->exists($configured)
+            ? $configured
+            : null;
+    }
+
+    public static function siteLogoUrl(): ?string
+    {
+        $path = static::siteLogoPath();
+
+        return $path ? asset('storage/'.ltrim($path, '/')) : null;
+    }
+
+    public static function contactPhone(): ?string
+    {
+        return static::getValue(self::CONTACT_PHONE_KEY);
+    }
+
+    public static function contactEmail(): ?string
+    {
+        return static::getValue(self::CONTACT_EMAIL_KEY);
+    }
+
+    public static function contactAddress(): ?string
+    {
+        return static::getValue(self::CONTACT_ADDRESS_KEY);
     }
 }

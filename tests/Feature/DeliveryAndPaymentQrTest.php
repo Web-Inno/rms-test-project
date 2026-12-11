@@ -171,8 +171,8 @@ class DeliveryAndPaymentQrTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('$25.00')
-            ->assertDontSee('$125.00');
+            ->assertSee('25 MMK')
+            ->assertDontSee('125 MMK');
     }
 
     public function test_store_closed_and_delivery_fee_and_min_order_are_enforced(): void

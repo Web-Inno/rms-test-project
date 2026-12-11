@@ -12,7 +12,7 @@ function escapeHtml(value) {
 function formatPrice(value) {
     const num = Number(value);
     const safe = Number.isFinite(num) ? num : 0;
-    return `$${safe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${Math.round(safe).toLocaleString('en-US')} MMK`;
 }
 
 function loadCartFromStorage() {
@@ -96,7 +96,84 @@ function initMenuApp() {
     const mmqrSectionEl = root.querySelector('[data-cart-mmqr-section]');
     const customerFieldsEl = root.querySelector('[data-cart-customer-fields]');
     const addressWrapperEl = root.querySelector('[data-cart-address-wrapper]');
+    const mmRegionEl = root.querySelector('[data-cart-mm-region]');
+    const mmTownshipEl = root.querySelector('[data-cart-mm-township]');
     const minDeliveryHintEl = root.querySelector('[data-cart-min-delivery-hint]');
+
+    const MM_API_BASE = 'https://api.openadmindata.org/api/v1/mm';
+    let mmDataPromise = null;
+    let mmCache = { regions: [], districts: [], townships: [] };
+
+    async function loadMyanmarLocations() {
+        if (!mmRegionEl || !mmTownshipEl) return;
+        if (mmDataPromise) return mmDataPromise;
+
+        mmDataPromise = (async () => {
+            try {
+                const [regRes, distRes, townRes] = await Promise.all([
+                    fetch(`${MM_API_BASE}/region.json`),
+                    fetch(`${MM_API_BASE}/district.json`),
+                    fetch(`${MM_API_BASE}/township.json`),
+                ]);
+                if (!regRes.ok || !distRes.ok || !townRes.ok) {
+                    throw new Error('Location API unavailable');
+                }
+                const [regJson, distJson, townJson] = await Promise.all([
+                    regRes.json(),
+                    distRes.json(),
+                    townRes.json(),
+                ]);
+
+                mmCache.regions = Array.isArray(regJson.entities) ? regJson.entities : [];
+                mmCache.districts = Array.isArray(distJson.entities) ? distJson.entities : [];
+                mmCache.townships = Array.isArray(townJson.entities) ? townJson.entities : [];
+
+                const sortedRegions = [...mmCache.regions].sort((a, b) =>
+                    String(a.name_en || '').localeCompare(String(b.name_en || ''))
+                );
+
+                mmRegionEl.innerHTML = '<option value="">Select State / Region (Optional)</option>' +
+                    sortedRegions.map((r) => {
+                        const label = r.name_local ? `${r.name_en} (${r.name_local})` : r.name_en;
+                        return `<option value="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name_en)}">${escapeHtml(label)}</option>`;
+                    }).join('');
+                mmTownshipEl.innerHTML = '<option value="">Select region first</option>';
+                mmTownshipEl.disabled = true;
+            } catch {
+                mmRegionEl.innerHTML = '<option value="">Optional (type address below)</option>';
+                mmTownshipEl.innerHTML = '<option value="">Unavailable</option>';
+                mmTownshipEl.disabled = true;
+            }
+        })();
+
+        return mmDataPromise;
+    }
+
+    if (mmRegionEl && mmTownshipEl) {
+        loadMyanmarLocations();
+        mmRegionEl.addEventListener('change', () => {
+            const regionId = mmRegionEl.value;
+            if (!regionId) {
+                mmTownshipEl.innerHTML = '<option value="">Select region first</option>';
+                mmTownshipEl.disabled = true;
+                return;
+            }
+
+            const districtIds = new Set(
+                mmCache.districts.filter((d) => d.parent_id === regionId).map((d) => d.id)
+            );
+            const filteredTownships = mmCache.townships
+                .filter((t) => districtIds.has(t.parent_id))
+                .sort((a, b) => String(a.name_en || '').localeCompare(String(b.name_en || '')));
+
+            mmTownshipEl.innerHTML = '<option value="">Select Township</option>' +
+                filteredTownships.map((t) => {
+                    const label = t.name_local ? `${t.name_en} (${t.name_local})` : t.name_en;
+                    return `<option value="${escapeHtml(t.id)}" data-name="${escapeHtml(t.name_en)}">${escapeHtml(label)}</option>`;
+                }).join('');
+            mmTownshipEl.disabled = false;
+        });
+    }
 
     function getActiveOrderType() {
         return tableToken ? 'dine_in' : (orderTypeEl?.value || 'delivery');
@@ -127,6 +204,58 @@ function initMenuApp() {
     if (paymentMethodEl) {
         paymentMethodEl.addEventListener('change', syncCheckoutFieldsVisibility);
     }
+
+    const cartOrangeDropdowns = Array.from(root.querySelectorAll('[data-cart-orange-select]'));
+    const closeCartOrangeDropdowns = (except = null) => {
+        cartOrangeDropdowns.forEach((dd) => {
+            if (dd === except) return;
+            dd.querySelector('[data-orange-select-menu]')?.classList.add('hidden');
+            dd.querySelector('[data-orange-select-trigger]')?.setAttribute('aria-expanded', 'false');
+            dd.querySelector('[data-orange-select-chevron]')?.classList.remove('rotate-180');
+        });
+    };
+    const ACTIVE_OPT_CLASS = 'flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition';
+    const INACTIVE_OPT_CLASS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-200 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
+
+    cartOrangeDropdowns.forEach((dd) => {
+        const trigger = dd.querySelector('[data-orange-select-trigger]');
+        const menu = dd.querySelector('[data-orange-select-menu]');
+        const input = dd.querySelector('[data-orange-select-input]');
+        const labelEl = dd.querySelector('[data-orange-select-label]');
+        const chevron = dd.querySelector('[data-orange-select-chevron]');
+        const options = Array.from(dd.querySelectorAll('[data-orange-select-option]'));
+
+        trigger?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = !menu?.classList.contains('hidden');
+            closeCartOrangeDropdowns(dd);
+            menu?.classList.toggle('hidden', isOpen);
+            trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+            chevron?.classList.toggle('rotate-180', !isOpen);
+        });
+
+        options.forEach((optBtn, idx) => {
+            optBtn.addEventListener('click', () => {
+                const nextVal = optBtn.dataset.orangeSelectOption ?? '';
+                const nextText = optBtn.dataset.orangeSelectText || optBtn.textContent?.trim() || '';
+                if (input) {
+                    input.value = nextVal;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                if (labelEl) labelEl.textContent = nextText;
+                options.forEach((btn, bIdx) => {
+                    btn.className = `${bIdx > 0 ? 'mt-0.5 ' : ''}${btn === optBtn ? ACTIVE_OPT_CLASS : INACTIVE_OPT_CLASS}`;
+                });
+                closeCartOrangeDropdowns();
+            });
+        });
+    });
+
+    document.addEventListener('click', () => closeCartOrangeDropdowns());
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeCartOrangeDropdowns();
+    });
+
     syncCheckoutFieldsVisibility();
 
     let cart = loadCartFromStorage().map((item) => {
@@ -369,6 +498,11 @@ function initMenuApp() {
                 ${cart
                     .map((item) => {
                         const safeId = Number(item.id);
+                        const menuInfo = menuMap.get(safeId);
+                        const stockQty = menuInfo && menuInfo.stock_quantity !== null && menuInfo.stock_quantity !== undefined
+                            ? Number(menuInfo.stock_quantity)
+                            : null;
+                        const atMaxStock = stockQty !== null && item.quantity >= stockQty;
                         const safeName = escapeHtml(item.name);
                         const safeCategory = item.category ? escapeHtml(item.category) : '';
                         const safeImg = escapeHtml(item.image_url || placeholderImage);
@@ -391,6 +525,7 @@ function initMenuApp() {
                                             <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
                                                 ${safeCategory ? `<span class="inline-flex items-center rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">${safeCategory}</span>` : ''}
                                                 <span class="text-xs text-stone-500 dark:text-stone-400">${unitPrice} each</span>
+                                                ${atMaxStock ? `<span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">Max ${stockQty} in stock</span>` : ''}
                                             </div>
                                         </div>
                                         <span class="shrink-0 text-sm font-bold text-orange-600 dark:text-orange-400">${lineTotal}</span>
@@ -407,7 +542,8 @@ function initMenuApp() {
                                             <span class="min-w-[2rem] text-center text-xs font-bold text-stone-900 dark:text-white">${item.quantity}</span>
                                             <button
                                                 type="button"
-                                                class="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold text-stone-700 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                                                ${atMaxStock ? 'disabled' : ''}
+                                                class="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500 ${atMaxStock ? 'cursor-not-allowed text-stone-300 dark:text-stone-600' : 'text-stone-700 hover:bg-white hover:text-orange-600 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400'}"
                                                 data-cart-inc="${safeId}"
                                                 aria-label="Increase quantity of ${safeName}"
                                             >+</button>
@@ -472,7 +608,21 @@ function initMenuApp() {
         const menu = menuMap.get(Number(menuId));
         if (!menu || !menu.is_available) return;
 
+        const stockQty = menu.stock_quantity !== null && menu.stock_quantity !== undefined
+            ? Number(menu.stock_quantity)
+            : null;
+        if (stockQty !== null && stockQty <= 0) {
+            showToast(`${menu.name} is currently out of stock.`, true);
+            return;
+        }
+
         const existing = cart.find((item) => item.id === Number(menu.id));
+        const nextQty = (existing ? existing.quantity : 0) + 1;
+        if (stockQty !== null && nextQty > stockQty) {
+            showToast(`Only ${stockQty} ${menu.name} available in stock.`, true);
+            return;
+        }
+
         if (existing) {
             existing.quantity += 1;
         } else {
@@ -494,6 +644,15 @@ function initMenuApp() {
         const id = Number(menuId);
         const index = cart.findIndex((item) => item.id === id);
         if (index === -1) return;
+
+        const menu = menuMap.get(id);
+        const stockQty = menu && menu.stock_quantity !== null && menu.stock_quantity !== undefined
+            ? Number(menu.stock_quantity)
+            : null;
+        if (delta > 0 && stockQty !== null && cart[index].quantity + delta > stockQty) {
+            showToast(`Only ${stockQty} ${cart[index].name} available in stock.`, true);
+            return;
+        }
 
         cart[index].quantity += delta;
         if (cart[index].quantity <= 0) {
@@ -598,9 +757,9 @@ function initMenuApp() {
             const msgEl = box.querySelector('[data-order-status-message]');
 
             if (numEl) {
-                numEl.textContent = trackedOrder.table_name
-                    ? `${trackedOrder.order_number} · Table ${trackedOrder.table_name}`
-                    : trackedOrder.order_number;
+                const tablePart = trackedOrder.table_name ? ` · Table ${trackedOrder.table_name}` : '';
+                const codePart = trackedOrder.session_join_code ? ` · Session Code: ${trackedOrder.session_join_code}` : '';
+                numEl.textContent = `${trackedOrder.order_number}${tablePart}${codePart}`;
             }
             if (badgeEl) {
                 badgeEl.textContent = meta.label;
@@ -697,18 +856,32 @@ function initMenuApp() {
         const selectedTableToken = tableToken || '';
         const customerName = root.querySelector('[data-cart-customer-name]')?.value?.trim() || '';
         const customerPhone = root.querySelector('[data-cart-customer-phone]')?.value?.trim() || '';
-        const deliveryAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
+        const streetAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
+        const regionName = mmRegionEl?.selectedOptions?.[0]?.dataset?.name || '';
+        const townshipName = mmTownshipEl?.selectedOptions?.[0]?.dataset?.name || '';
+        const deliveryAddress = [streetAddress, townshipName, regionName].filter(Boolean).join(', ');
         const notes = root.querySelector('[data-cart-notes]')?.value?.trim() || '';
         const paymentReference = root.querySelector('[data-cart-payment-reference]')?.value?.trim() || '';
         const paymentProofInput = root.querySelector('[data-cart-payment-proof]');
         const paymentProofFile = paymentProofInput?.files?.[0] || null;
+        const sessionCodeInput = root.querySelector('[data-cart-session-code]');
+        const sessionWrapper = root.querySelector('[data-cart-session-wrapper]');
+        const hasActiveSession = root.querySelector('[data-cart-container]')?.dataset?.hasActiveSession === '1';
+        const savedSessionCode = tableToken ? (window.localStorage.getItem(`sessionJoinCode:${tableToken}`) || '') : '';
+        const sessionJoinCode = (sessionCodeInput?.value?.trim() || savedSessionCode || '').trim();
         const itemsTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+        if (orderType === 'dine_in' && hasActiveSession && !sessionJoinCode) {
+            sessionWrapper?.classList.remove('hidden');
+            setCartFeedback('This table has an active dining session. Enter the 4-digit session code to join.', 'error');
+            return;
+        }
 
         if ((orderType === 'delivery' || orderType === 'pickup') && (!customerName || !customerPhone)) {
             setCartFeedback('Please enter your name and phone number.', 'error');
             return;
         }
-        if (orderType === 'delivery' && !deliveryAddress) {
+        if (orderType === 'delivery' && !streetAddress) {
             setCartFeedback('Please enter your delivery address.', 'error');
             return;
         }
@@ -733,6 +906,7 @@ function initMenuApp() {
             formData.append('order_type', orderType);
             formData.append('payment_method', paymentMethod);
             if (selectedTableToken) formData.append('table_token', selectedTableToken);
+            if (sessionJoinCode) formData.append('session_join_code', sessionJoinCode);
             if (customerName) formData.append('customer_name', customerName);
             if (customerPhone) formData.append('customer_phone', customerPhone);
             if (deliveryAddress) formData.append('delivery_address', deliveryAddress);
@@ -772,13 +946,21 @@ function initMenuApp() {
             const notesEl = root.querySelector('[data-cart-notes]');
             if (notesEl) notesEl.value = '';
 
+            if (result.session_join_code && selectedTableToken) {
+                try {
+                    window.localStorage.setItem(`sessionJoinCode:${selectedTableToken}`, String(result.session_join_code));
+                } catch {}
+                if (sessionCodeInput) sessionCodeInput.value = String(result.session_join_code);
+            }
+
             renderCart();
             saveTrackedOrder({
                 order_number: result.order_number,
                 status: result.status || 'pending',
                 payment_status: result.payment_status || 'pending',
                 rejection_reason: result.rejection_reason || '',
-                table_name: tableName || '',
+                table_name: result.table_name || tableName || '',
+                session_join_code: result.session_join_code || '',
             });
             renderOrderTracker();
             startOrderPolling();
@@ -790,6 +972,9 @@ function initMenuApp() {
             showToast(successMsg);
         } catch (error) {
             const errMsg = error.message || 'Could not place the order. Please try again.';
+            if (errMsg.toLowerCase().includes('session code')) {
+                sessionWrapper?.classList.remove('hidden');
+            }
             setCartFeedback(errMsg, 'error');
             showToast(errMsg);
         } finally {

@@ -96,6 +96,6 @@
             @endif
         </section>
 
-        <x-cart-modal :table-name="$table->name" :table-token="$table->public_token" />
+        <x-cart-modal :table-name="$table->name" :table-token="$table->public_token" :has-active-session="$hasActiveSession ?? false" />
     </main>
 </x-menu-layout>

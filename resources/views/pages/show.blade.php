@@ -79,7 +79,7 @@
                     </h1>
 
                     <p class="mt-3 text-3xl font-bold text-orange-600 dark:text-orange-400">
-                        ${{ number_format((float) $menu->price, 2) }}
+                        {{ number_format((float) $menu->price, 0) }} MMK
                     </p>
 
                     <div class="mt-5 border-t border-stone-100 pt-5 dark:border-stone-800">
