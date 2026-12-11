@@ -14,7 +14,13 @@ class DashboardController extends Controller
         $todayStart = now()->startOfDay();
         $todayEnd = now()->endOfDay();
 
-        $activeOrdersQuery = Order::query()->where('status', '!=', 'cancelled');
+        $activeOrdersQuery = Order::query()
+            ->where('status', '!=', 'cancelled')
+            ->where('payment_status', '!=', 'rejected_refunded')
+            ->where(function ($query) {
+                $query->where('payment_status', 'verified')
+                    ->orWhereIn('status', ['in_progress', 'out_for_delivery', 'completed']);
+            });
 
         $revenueToday = (float) (clone $activeOrdersQuery)
             ->whereBetween('created_at', [$todayStart, $todayEnd])

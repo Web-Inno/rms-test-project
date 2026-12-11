@@ -2,7 +2,7 @@
 
 @section('title', 'Financial Reports | Admin Panel')
 @section('page-title', 'Financial Reports')
-@section('page-subtitle', 'Daily, weekly, monthly, and yearly sales reports')
+@section('page-subtitle', 'Daily, weekly, monthly, and yearly sales analysis')
 
 @section('content')
     <div class="admin-glass-card mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -13,7 +13,7 @@
                     href="{{ route('admin.reports', ['period' => $key, 'date' => $date]) }}"
                     role="tab"
                     aria-selected="{{ $period === $key ? 'true' : 'false' }}"
-                    class="rounded-xl px-3.5 py-2 text-sm font-semibold transition {{ $period === $key ? 'bg-orange-500 text-white shadow-sm' : 'border border-stone-200/70 bg-white/60 text-stone-700 hover:bg-white dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200 dark:hover:bg-stone-800' }}"
+                    class="rounded-xl px-3.5 py-2 text-sm font-semibold transition {{ $period === $key ? 'bg-orange-500 text-white shadow-sm shadow-orange-500/25' : 'border border-stone-200/70 bg-white/60 text-stone-700 hover:bg-white dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200 dark:hover:bg-stone-800' }}"
                 >
                     {{ $label }}
                 </a>
@@ -34,7 +34,7 @@
                 >
                 <button
                     type="submit"
-                    class="rounded-xl border border-slate-200/80 bg-white/75 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-white dark:border-slate-700 dark:bg-slate-800/75 dark:text-slate-200 dark:hover:bg-slate-800"
+                    class="rounded-xl border border-stone-200/80 bg-white/75 px-3.5 py-2 text-sm font-medium text-stone-700 transition hover:bg-white dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:hover:bg-stone-800"
                 >
                     Apply
                 </button>
@@ -52,45 +52,126 @@
         </div>
     </div>
 
-    <p class="mb-4 text-sm font-medium text-slate-600 dark:text-slate-400">
-        Showing <span class="font-semibold text-slate-900 dark:text-white">{{ ucfirst($period) }}</span> report for <span class="font-semibold text-slate-900 dark:text-white">{{ $rangeLabel }}</span>
+    <p class="mb-4 text-sm font-medium text-stone-600 dark:text-stone-400">
+        Showing <span class="font-semibold text-stone-900 dark:text-white">{{ ucfirst($period) }}</span> report for <span class="font-semibold text-stone-900 dark:text-white">{{ $rangeLabel }}</span>
     </p>
 
     {{-- Summary KPIs --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="admin-glass-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Revenue</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">${{ number_format($summary['total_revenue'], 2) }}</p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Excludes cancelled orders</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Total Revenue</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">${{ number_format($summary['total_revenue'], 2) }}</p>
+            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excludes cancelled orders</p>
         </div>
 
         <div class="admin-glass-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Orders</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $summary['total_orders'] }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Active Orders</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">{{ $summary['total_orders'] }}</p>
             <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">{{ $summary['completed_orders'] }} completed</p>
         </div>
 
         <div class="admin-glass-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Average Order Value</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">${{ number_format($summary['average_order_value'], 2) }}</p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Per active order</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Average Order Value</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">${{ number_format($summary['average_order_value'], 2) }}</p>
+            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Per active order</p>
         </div>
 
         <div class="admin-glass-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cancelled Orders</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Cancelled Orders</p>
             <p class="mt-2 text-2xl font-bold text-red-600 dark:text-red-400">{{ $summary['cancelled_orders'] }}</p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Excluded from revenue</p>
+            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excluded from revenue</p>
         </div>
     </div>
+
+    {{-- Interactive Financial Line Graph --}}
+    @php
+        $seriesCollection = collect($chartSeries ?? []);
+        $peakBucket = $seriesCollection->sortByDesc('revenue')->first();
+    @endphp
+    <section class="admin-glass-card mt-6 p-5 sm:p-6" aria-labelledby="financial-chart-heading">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 id="financial-chart-heading" class="text-base font-bold text-stone-900 dark:text-white">
+                        Financial Trend Analysis
+                    </h2>
+                    @if ($peakBucket && $peakBucket['revenue'] > 0)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-semibold text-orange-600 dark:bg-orange-500/20 dark:text-orange-300">
+                            Peak: {{ $peakBucket['label'] }} (${{ number_format($peakBucket['revenue'], 2) }})
+                        </span>
+                    @endif
+                </div>
+                <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                    {{ ucfirst($period) }} performance curve across {{ $rangeLabel }}
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                {{-- Metric Toggle --}}
+                <div class="inline-flex rounded-xl border border-stone-200/80 bg-white/70 p-1 dark:border-stone-700/80 dark:bg-stone-900/70" role="group" aria-label="Chart metric">
+                    <button
+                        type="button"
+                        data-chart-metric="revenue"
+                        class="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
+                    >
+                        Revenue ($)
+                    </button>
+                    <button
+                        type="button"
+                        data-chart-metric="orders_count"
+                        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-stone-600 transition hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
+                    >
+                        Orders (#)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="relative mt-5">
+            <div
+                id="financial-line-chart"
+                class="relative h-72 w-full select-none"
+                data-series='@json($chartSeries ?? [])'
+            >
+                <svg
+                    id="financial-chart-svg"
+                    class="h-full w-full overflow-visible"
+                    viewBox="0 0 800 260"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label="Financial trend line graph"
+                ></svg>
+
+                {{-- Hover Tooltip --}}
+                <div
+                    id="financial-chart-tooltip"
+                    class="pointer-events-none absolute z-20 hidden min-w-[148px] -translate-x-1/2 -translate-y-full rounded-xl border border-stone-200/90 bg-white/95 px-3 py-2 text-xs shadow-lg backdrop-blur dark:border-stone-700 dark:bg-stone-900/95"
+                >
+                    <p id="chart-tooltip-label" class="font-semibold text-stone-900 dark:text-white"></p>
+                    <p class="mt-1 flex items-center justify-between gap-3 text-stone-600 dark:text-stone-300">
+                        <span>Revenue:</span>
+                        <span id="chart-tooltip-revenue" class="font-bold text-orange-600 dark:text-orange-400"></span>
+                    </p>
+                    <p class="mt-0.5 flex items-center justify-between gap-3 text-stone-600 dark:text-stone-300">
+                        <span>Orders:</span>
+                        <span id="chart-tooltip-orders" class="font-semibold text-stone-900 dark:text-white"></span>
+                    </p>
+                </div>
+            </div>
+
+            {{-- X-Axis Labels --}}
+            <div id="financial-chart-xaxis" class="mt-2 flex items-center justify-between px-10 text-[11px] font-medium text-stone-500 dark:text-stone-400"></div>
+        </div>
+    </section>
 
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {{-- Period Breakdown --}}
         <section class="admin-glass-card overflow-hidden">
-            <div class="border-b border-slate-200/70 px-5 py-4 dark:border-slate-700/60">
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">Period Breakdown</h2>
+            <div class="border-b border-stone-200/70 px-5 py-4 dark:border-stone-700/60">
+                <h2 class="text-base font-bold text-stone-900 dark:text-white">Period Breakdown</h2>
             </div>
             @if (empty($breakdown))
-                <p class="p-6 text-sm text-slate-500 dark:text-slate-400">No active orders found for this period.</p>
+                <p class="p-6 text-sm text-stone-500 dark:text-stone-400">No active orders found for this period.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
@@ -104,9 +185,9 @@
                         <tbody class="admin-table-body">
                             @foreach ($breakdown as $row)
                                 <tr class="admin-table-row">
-                                    <td class="px-5 py-3 font-medium text-slate-800 dark:text-slate-100">{{ $row['label'] }}</td>
-                                    <td class="px-5 py-3 text-slate-600 dark:text-slate-300">{{ $row['orders_count'] }}</td>
-                                    <td class="px-5 py-3 text-right font-semibold text-slate-900 dark:text-white">${{ number_format($row['revenue'], 2) }}</td>
+                                    <td class="px-5 py-3 font-medium text-stone-800 dark:text-stone-100">{{ $row['label'] }}</td>
+                                    <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $row['orders_count'] }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format($row['revenue'], 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -117,11 +198,11 @@
 
         {{-- Top Selling Items --}}
         <section class="admin-glass-card overflow-hidden">
-            <div class="border-b border-slate-200/70 px-5 py-4 dark:border-slate-700/60">
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">Top Selling Items</h2>
+            <div class="border-b border-stone-200/70 px-5 py-4 dark:border-stone-700/60">
+                <h2 class="text-base font-bold text-stone-900 dark:text-white">Top Selling Items</h2>
             </div>
             @if (empty($topItems))
-                <p class="p-6 text-sm text-slate-500 dark:text-slate-400">No sold items found for this period.</p>
+                <p class="p-6 text-sm text-stone-500 dark:text-stone-400">No sold items found for this period.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
@@ -135,9 +216,9 @@
                         <tbody class="admin-table-body">
                             @foreach ($topItems as $item)
                                 <tr class="admin-table-row">
-                                    <td class="px-5 py-3 font-medium text-slate-800 dark:text-slate-100">{{ $item['name'] }}</td>
-                                    <td class="px-5 py-3 text-slate-600 dark:text-slate-300">{{ $item['quantity'] }}</td>
-                                    <td class="px-5 py-3 text-right font-semibold text-slate-900 dark:text-white">${{ number_format($item['revenue'], 2) }}</td>
+                                    <td class="px-5 py-3 font-medium text-stone-800 dark:text-stone-100">{{ $item['name'] }}</td>
+                                    <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $item['quantity'] }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format($item['revenue'], 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -149,11 +230,11 @@
 
     {{-- Order Details --}}
     <section class="admin-glass-card mt-6 overflow-hidden">
-        <div class="border-b border-slate-200/70 px-5 py-4 dark:border-slate-700/60">
-            <h2 class="text-base font-bold text-slate-900 dark:text-white">Orders in Period ({{ $orders->count() }})</h2>
+        <div class="border-b border-stone-200/70 px-5 py-4 dark:border-stone-700/60">
+            <h2 class="text-base font-bold text-stone-900 dark:text-white">Orders in Period ({{ $orders->count() }})</h2>
         </div>
         @if ($orders->isEmpty())
-            <p class="p-6 text-sm text-slate-500 dark:text-slate-400">No orders recorded in this range.</p>
+            <p class="p-6 text-sm text-stone-500 dark:text-stone-400">No orders recorded in this range.</p>
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left text-sm">
@@ -169,15 +250,15 @@
                     <tbody class="admin-table-body">
                         @foreach ($orders as $order)
                             <tr class="admin-table-row">
-                                <td class="px-5 py-3 font-medium text-slate-900 dark:text-slate-100">{{ $order->order_number }}</td>
-                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">{{ $order->table?->name ? 'Table ' . $order->table->name : 'Walk-in / Notice board' }}</td>
+                                <td class="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">{{ $order->order_number }}</td>
+                                <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $order->table?->name ? 'Table ' . $order->table->name : 'Walk-in / Notice board' }}</td>
                                 <td class="px-5 py-3">
-                                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($order->status === 'in_progress' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' : ($order->status === 'cancelled' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300')) }}">
+                                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($order->status === 'in_progress' ? 'bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300' : ($order->status === 'cancelled' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300')) }}">
                                         {{ ucfirst(str_replace('_', ' ', $order->status)) }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-3 text-right font-semibold text-slate-900 dark:text-white">${{ number_format((float) $order->subtotal, 2) }}</td>
-                                <td class="px-5 py-3 text-right text-slate-500 dark:text-slate-400">{{ $order->created_at?->format('Y-m-d H:i') }}</td>
+                                <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format((float) $order->subtotal, 2) }}</td>
+                                <td class="px-5 py-3 text-right text-stone-500 dark:text-stone-400">{{ $order->created_at?->format('Y-m-d H:i') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -185,4 +266,191 @@
             </div>
         @endif
     </section>
+
+    <script>
+        (function () {
+            const container = document.getElementById('financial-line-chart');
+            const svg = document.getElementById('financial-chart-svg');
+            const xAxisEl = document.getElementById('financial-chart-xaxis');
+            const tooltip = document.getElementById('financial-chart-tooltip');
+            const tooltipLabel = document.getElementById('chart-tooltip-label');
+            const tooltipRevenue = document.getElementById('chart-tooltip-revenue');
+            const tooltipOrders = document.getElementById('chart-tooltip-orders');
+            const metricButtons = Array.from(document.querySelectorAll('[data-chart-metric]'));
+
+            if (!container || !svg || !xAxisEl) return;
+
+            let series = [];
+            try {
+                series = JSON.parse(container.dataset.series || '[]');
+            } catch (e) {
+                series = [];
+            }
+
+            let activeMetric = 'revenue';
+
+            const W = 800;
+            const H = 260;
+            const PAD = { top: 20, right: 20, bottom: 18, left: 54 };
+            const plotW = W - PAD.left - PAD.right;
+            const plotH = H - PAD.top - PAD.bottom;
+
+            function formatYAxis(val) {
+                if (activeMetric === 'revenue') {
+                    if (val >= 1000) return '$' + (val / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+                    return '$' + Math.round(val);
+                }
+                return String(Math.round(val));
+            }
+
+            function renderChart() {
+                if (!series.length) {
+                    svg.innerHTML = '<text x="400" y="130" text-anchor="middle" fill="#a8a29e" font-size="14">No data available for this period</text>';
+                    xAxisEl.innerHTML = '';
+                    return;
+                }
+
+                const values = series.map((d) => Number(d[activeMetric] || 0));
+                const rawMax = Math.max(...values, 0);
+                const maxVal = rawMax > 0 ? rawMax * 1.15 : (activeMetric === 'revenue' ? 100 : 5);
+                const count = series.length;
+
+                const points = series.map((d, idx) => {
+                    const x = count === 1
+                        ? PAD.left + plotW / 2
+                        : PAD.left + (idx / (count - 1)) * plotW;
+                    const y = PAD.top + plotH - (Number(d[activeMetric] || 0) / maxVal) * plotH;
+                    return { x, y, data: d, idx };
+                });
+
+                const linePath = points
+                    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
+                    .join(' ');
+
+                const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${(PAD.top + plotH).toFixed(2)} L ${points[0].x.toFixed(2)} ${(PAD.top + plotH).toFixed(2)} Z`;
+
+                const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+                    const y = PAD.top + plotH - ratio * plotH;
+                    const label = formatYAxis(ratio * maxVal);
+                    return `
+                        <line x1="${PAD.left}" y1="${y.toFixed(2)}" x2="${W - PAD.right}" y2="${y.toFixed(2)}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4" />
+                        <text x="${PAD.left - 10}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="currentColor" fill-opacity="0.55" font-size="11">${label}</text>
+                    `;
+                }).join('');
+
+                const dots = points.map((p) => `
+                    <circle
+                        cx="${p.x.toFixed(2)}"
+                        cy="${p.y.toFixed(2)}"
+                        r="${count > 20 ? 3 : 4}"
+                        fill="#f97316"
+                        stroke="#ffffff"
+                        stroke-width="1.5"
+                        class="transition-all duration-150"
+                        data-chart-dot="${p.idx}"
+                    />
+                `).join('');
+
+                const colWidth = count > 1 ? plotW / (count - 1) : plotW;
+                const hitTargets = points.map((p) => {
+                    const hx = Math.max(PAD.left, p.x - colWidth / 2);
+                    const hw = Math.min(colWidth, W - PAD.right - hx);
+                    return `
+                        <rect
+                            x="${hx.toFixed(2)}"
+                            y="${PAD.top}"
+                            width="${Math.max(hw, 12).toFixed(2)}"
+                            height="${plotH}"
+                            fill="transparent"
+                            class="cursor-pointer"
+                            data-chart-hit="${p.idx}"
+                        />
+                    `;
+                }).join('');
+
+                svg.innerHTML = `
+                    <defs>
+                        <linearGradient id="financialAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#f97316" stop-opacity="0.28" />
+                            <stop offset="100%" stop-color="#f97316" stop-opacity="0.01" />
+                        </linearGradient>
+                    </defs>
+                    <g class="text-stone-600 dark:text-stone-400">
+                        ${gridLines}
+                    </g>
+                    <path d="${areaPath}" fill="url(#financialAreaGrad)" />
+                    <path d="${linePath}" fill="none" stroke="#f97316" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" />
+                    <line id="chart-hover-guide" x1="0" y1="${PAD.top}" x2="0" y2="${PAD.top + plotH}" stroke="#f97316" stroke-width="1.5" stroke-dasharray="3 3" opacity="0" />
+                    ${dots}
+                    ${hitTargets}
+                `;
+
+                // Render spaced X-axis labels
+                const maxLabels = count <= 12 ? count : 8;
+                const step = Math.max(1, Math.ceil(count / maxLabels));
+                xAxisEl.innerHTML = series
+                    .filter((_, idx) => idx === 0 || idx === count - 1 || idx % step === 0)
+                    .map((d) => `<span>${d.short_label}</span>`)
+                    .join('');
+
+                // Attach hover listeners
+                const guide = document.getElementById('chart-hover-guide');
+                svg.querySelectorAll('[data-chart-hit]').forEach((rect) => {
+                    const idx = Number(rect.getAttribute('data-chart-hit'));
+                    const point = points[idx];
+
+                    rect.addEventListener('mouseenter', () => {
+                        if (!point) return;
+                        if (guide) {
+                            guide.setAttribute('x1', point.x.toFixed(2));
+                            guide.setAttribute('x2', point.x.toFixed(2));
+                            guide.setAttribute('opacity', '0.75');
+                        }
+                        svg.querySelectorAll('[data-chart-dot]').forEach((dot) => {
+                            dot.setAttribute('r', Number(dot.getAttribute('data-chart-dot')) === idx ? '6' : (count > 20 ? '3' : '4'));
+                        });
+
+                        if (tooltip && tooltipLabel && tooltipRevenue && tooltipOrders) {
+                            tooltipLabel.textContent = point.data.label;
+                            tooltipRevenue.textContent = '$' + Number(point.data.revenue || 0).toFixed(2);
+                            tooltipOrders.textContent = String(point.data.orders_count || 0);
+
+                            const leftPct = (point.x / W) * 100;
+                            const topPct = (point.y / H) * 100;
+                            tooltip.style.left = `${Math.min(Math.max(leftPct, 12), 88)}%`;
+                            tooltip.style.top = `${Math.max(topPct - 4, 14)}%`;
+                            tooltip.classList.remove('hidden');
+                        }
+                    });
+                });
+
+                svg.addEventListener('mouseleave', () => {
+                    if (guide) guide.setAttribute('opacity', '0');
+                    svg.querySelectorAll('[data-chart-dot]').forEach((dot) => {
+                        dot.setAttribute('r', count > 20 ? '3' : '4');
+                    });
+                    if (tooltip) tooltip.classList.add('hidden');
+                });
+            }
+
+            metricButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const nextMetric = btn.getAttribute('data-chart-metric');
+                    if (!nextMetric || nextMetric === activeMetric) return;
+                    activeMetric = nextMetric;
+
+                    metricButtons.forEach((b) => {
+                        const isActive = b.getAttribute('data-chart-metric') === activeMetric;
+                        b.className = isActive
+                            ? 'rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition'
+                            : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-stone-600 transition hover:text-stone-900 dark:text-stone-300 dark:hover:text-white';
+                    });
+
+                    renderChart();
+                });
+            });
+
+            renderChart();
+        })();
+    </script>
 @endsection
