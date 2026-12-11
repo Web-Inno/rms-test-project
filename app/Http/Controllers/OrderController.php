@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\Setting;
@@ -9,11 +10,15 @@ use App\Models\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use App\Models\CustomerCoupon;
+use App\Models\Promotion;
+use App\Models\PromotionRedemption;
 
 class OrderController extends Controller
 {
@@ -29,14 +34,14 @@ class OrderController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $orders = Order::with(['table', 'items.menu'])
-            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
+            ->when($search !== '', fn(Builder $query) => $query->where(function (Builder $query) use ($search) {
                 $query->where('order_number', 'like', "%{$search}%")
                     ->orWhere('status', 'like', "%{$search}%")
                     ->orWhere('payment_status', 'like', "%{$search}%")
                     ->orWhere('order_type', 'like', "%{$search}%")
                     ->orWhere('customer_name', 'like', "%{$search}%")
                     ->orWhere('customer_phone', 'like', "%{$search}%")
-                    ->orWhereHas('table', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"));
+                    ->orWhereHas('table', fn(Builder $query) => $query->where('name', 'like', "%{$search}%"));
             }))
             ->latest()
             ->paginate(15)
@@ -76,6 +81,7 @@ class OrderController extends Controller
             'items.*.menu_id' => ['required', 'exists:menus,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'coupon_code' => ['nullable', 'string', 'max:255'],
         ]);
 
         $orderType = ! empty($data['table_token'])
@@ -156,7 +162,7 @@ class OrderController extends Controller
                         'unit_price' => $menu->price,
                     ];
                 });
-                $itemsSubtotal = $lineItems->sum(fn (array $item) => (float) $item['unit_price'] * $item['quantity']);
+                $itemsSubtotal = $lineItems->sum(fn(array $item) => (float) $item['unit_price'] * $item['quantity']);
 
                 $deliveryFee = 0.0;
                 if ($orderType === 'delivery') {
@@ -164,20 +170,120 @@ class OrderController extends Controller
                     abort_if(
                         $minDeliveryOrder > 0 && $itemsSubtotal < $minDeliveryOrder,
                         422,
-                        'Minimum order for delivery is $'.number_format($minDeliveryOrder, 2).'.'
+                        'Minimum order for delivery is $' . number_format($minDeliveryOrder, 2) . '.'
                     );
                     $deliveryFee = Setting::deliveryFee();
                 }
+                // Find or create customer using phone number.
+                $customer = null;
 
+                $customerPhone = trim($data['customer_phone'] ?? '');
+                $customerName = trim($data['customer_name'] ?? '');
+
+                if ($customerPhone !== '') {
+                    $customer = Customer::where('phone', $customerPhone)->first();
+
+                    if ($customer) {
+                        if ($customerName !== '') {
+                            $customer->update(['name' => $customerName]);
+                        }
+                    } elseif ($customerName !== '') {
+                        $customer = Customer::create([
+                            'name' => $customerName,
+                            'phone' => $customerPhone,
+                        ]);
+                    }
+                }
+
+                // Validate and calculate coupon discount.
+                $coupon = null;
+                $discountAmount = 0;
+
+                $couponCode = strtoupper(trim($data['coupon_code'] ?? ''));
+
+                if ($couponCode !== '') {
+                    if (! $customer) {
+                        throw ValidationException::withMessages([
+                            'coupon_code' => 'A customer name and phone number are required to use a coupon.',
+                        ]);
+                    }
+
+                    $coupon = CustomerCoupon::where('coupon_code', $couponCode)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (
+                        ! $coupon ||
+                        (int) $coupon->customer_id !== (int) $customer->id ||
+                        $coupon->used_at ||
+                        ($coupon->expires_at && $coupon->expires_at->isPast())
+                    ) {
+                        throw ValidationException::withMessages([
+                            'coupon_code' => 'This coupon is invalid, expired, or already used.',
+                        ]);
+                    }
+
+                    if ($itemsSubtotal < (float) $coupon->minimum_order_amount) {
+                        throw ValidationException::withMessages([
+                            'coupon_code' => 'Your order does not meet the minimum amount for this coupon.',
+                        ]);
+                    }
+
+                    // Check associated promotion status and dates.
+                    if ($coupon->promotion_id) {
+                        $promotion = Promotion::find($coupon->promotion_id);
+
+                        if (
+                            ! $promotion ||
+                            ! $promotion->is_active ||
+                            ($promotion->starts_at && $promotion->starts_at->isFuture()) ||
+                            ($promotion->ends_at && $promotion->ends_at->isPast())
+                        ) {
+                            throw ValidationException::withMessages([
+                                'coupon_code' => 'This promotion is no longer active.',
+                            ]);
+                        }
+                    }
+
+                    if ($coupon->discount_type === 'percentage') {
+                        $discountAmount = $itemsSubtotal * ((float) $coupon->discount_value / 100);
+                    } elseif (in_array($coupon->discount_type, ['fixed', 'fixed_amount'], true)) {
+                        $discountAmount = (float) $coupon->discount_value;
+                    } else {
+                        throw ValidationException::withMessages([
+                            'coupon_code' => 'Unsupported coupon discount type.',
+                        ]);
+                    }
+
+                    if ($coupon->maximum_discount !== null) {
+                        $discountAmount = min(
+                            $discountAmount,
+                            (float) $coupon->maximum_discount
+                        );
+                    }
+
+                    $discountAmount = round(
+                        min($discountAmount, $itemsSubtotal),
+                        2
+                    );
+                }
+
+                $finalItemsSubtotal = max(0, $itemsSubtotal - $discountAmount);
+                $finalTotal = $finalItemsSubtotal + $deliveryFee;
+
+                // Create order.
                 $order = Order::create([
-                    'table_id' => $table?->id,
+                    'customer_id' => $customer?->id,
+                    'customer_coupon_id' => $coupon?->id,
                     'order_type' => $orderType,
                     'customer_name' => $data['customer_name'] ?? null,
                     'customer_phone' => $data['customer_phone'] ?? null,
                     'delivery_address' => $data['delivery_address'] ?? null,
-                    'order_number' => 'ORD-'.Str::upper(Str::random(10)),
+                    'order_number' => 'ORD-' . Str::upper(Str::random(10)),
                     'status' => 'pending',
-                    'subtotal' => $itemsSubtotal + $deliveryFee,
+                    'items_subtotal' => $itemsSubtotal,
+                    'discount_amount' => $discountAmount,
+                    'subtotal' => $finalTotal,
                     'delivery_fee' => $deliveryFee,
                     'payment_method' => $paymentMethod,
                     'payment_status' => 'pending',
@@ -185,6 +291,21 @@ class OrderController extends Controller
                     'payment_proof_path' => $paymentProofPath,
                     'notes' => $data['notes'] ?? null,
                 ]);
+
+                $order->items()->createMany($lineItems->all());
+
+                // Mark coupon as used and save redemption history.
+                if ($coupon) {
+                    $coupon->update([
+                        'used_at' => now(),
+                    ]);
+
+                    PromotionRedemption::create([
+                        'customer_coupon_id' => $coupon->id,
+                        'order_id' => $order->id,
+                        'discount_amount' => $discountAmount,
+                    ]);
+                }
                 $order->items()->createMany($lineItems->all());
 
                 if ($table && in_array($table->status, ['available', 'reserved'], true)) {
@@ -203,7 +324,145 @@ class OrderController extends Controller
 
         return response()->json($order->load('items.menu'), 201);
     }
+    public function availableCoupons(Request $request)
+    {
+        $data = $request->validate([
+            'customer_phone' => ['required', 'string', 'max:40'],
+        ]);
 
+        $customer = Customer::where(
+            'phone',
+            trim($data['customer_phone'])
+        )->first();
+
+        if (! $customer) {
+            return response()->json([
+                'coupons' => [],
+            ]);
+        }
+
+        $coupons = CustomerCoupon::query()
+            ->with('promotion:id,name,description')
+            ->where('customer_id', $customer->id)
+            ->whereNull('used_at')
+            ->where(function ($query) {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->where(function ($query) {
+                $query->whereNull('promotion_id')
+                    ->orWhereHas('promotion', function ($promotion) {
+                        $promotion->where('is_active', true)
+                            ->where(function ($query) {
+                                $query->whereNull('starts_at')
+                                    ->orWhere('starts_at', '<=', now());
+                            })
+                            ->where(function ($query) {
+                                $query->whereNull('ends_at')
+                                    ->orWhere('ends_at', '>=', now());
+                            });
+                    });
+            })
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'coupons' => $coupons->map(function ($coupon) {
+                return [
+                    'coupon_code' => $coupon->coupon_code,
+                    'discount_type' => $coupon->discount_type,
+                    'discount_value' => (float) $coupon->discount_value,
+                    'minimum_order_amount' => (float) $coupon->minimum_order_amount,
+                    'maximum_discount' => $coupon->maximum_discount !== null
+                        ? (float) $coupon->maximum_discount
+                        : null,
+                    'expires_at' => $coupon->expires_at?->toIso8601String(),
+                    'promotion_name' => $coupon->promotion?->name ?? 'Customer Reward',
+                ];
+            })->values(),
+        ]);
+    }
+    public function validateCoupon(Request $request)
+    {
+        $data = $request->validate([
+            'coupon_code' => ['required', 'string', 'max:255'],
+            'customer_phone' => ['required', 'string', 'max:40'],
+            'items_subtotal' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $customer = Customer::where(
+            'phone',
+            trim($data['customer_phone'])
+        )->first();
+
+        if (! $customer) {
+            return response()->json([
+                'message' => 'Customer not found. Please check your phone number.',
+            ], 422);
+        }
+
+        $code = strtoupper(trim($data['coupon_code']));
+
+        $coupon = CustomerCoupon::where('coupon_code', $code)
+            ->where('customer_id', $customer->id)
+            ->first();
+
+        if (
+            ! $coupon ||
+            $coupon->used_at ||
+            ($coupon->expires_at && $coupon->expires_at->isPast())
+        ) {
+            return response()->json([
+                'message' => 'Coupon is invalid, expired, or already used.',
+            ], 422);
+        }
+
+        if ($coupon->promotion_id) {
+            $promotion = Promotion::find($coupon->promotion_id);
+
+            if (
+                ! $promotion ||
+                ! $promotion->is_active ||
+                ($promotion->starts_at && $promotion->starts_at->isFuture()) ||
+                ($promotion->ends_at && $promotion->ends_at->isPast())
+            ) {
+                return response()->json([
+                    'message' => 'This promotion is no longer active.',
+                ], 422);
+            }
+        }
+
+        $itemsSubtotal = (float) $data['items_subtotal'];
+
+        if ($itemsSubtotal < (float) $coupon->minimum_order_amount) {
+            return response()->json([
+                'message' => 'Your order does not meet the minimum amount for this coupon.',
+            ], 422);
+        }
+
+        if ($coupon->discount_type === 'percentage') {
+            $discount = $itemsSubtotal * ((float) $coupon->discount_value / 100);
+        } elseif (in_array($coupon->discount_type, ['fixed', 'fixed_amount'], true)) {
+            $discount = (float) $coupon->discount_value;
+        } else {
+            return response()->json([
+                'message' => 'Unsupported coupon discount type.',
+            ], 422);
+        }
+
+        if ($coupon->maximum_discount !== null) {
+            $discount = min($discount, (float) $coupon->maximum_discount);
+        }
+
+        $discount = round(min($discount, $itemsSubtotal), 2);
+
+        return response()->json([
+            'valid' => true,
+            'coupon_code' => $coupon->coupon_code,
+            'discount_amount' => $discount,
+            'message' => 'Coupon applied successfully!',
+        ]);
+    }
     /**
      * Display the specified resource.
      */
@@ -272,7 +531,7 @@ class OrderController extends Controller
             'customer_name' => ['nullable', 'string', 'max:120'],
             'customer_phone' => ['nullable', 'string', 'max:40'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
-            'order_number' => ['sometimes', 'required', 'string', 'max:255', 'unique:orders,order_number,'.$order->id],
+            'order_number' => ['sometimes', 'required', 'string', 'max:255', 'unique:orders,order_number,' . $order->id],
             'status' => ['sometimes', 'in:pending,in_progress,out_for_delivery,completed,cancelled'],
             'payment_status' => ['sometimes', 'in:pending,verified,rejected_refunded'],
             'payment_reference' => ['nullable', 'string', 'max:120'],
@@ -324,7 +583,7 @@ class OrderController extends Controller
         ]);
         $order->update(['status' => $data['status']]);
 
-        return redirect()->route('admin.orders')->with('success', "Order {$order->order_number} marked as ".str_replace('_', ' ', $data['status']).'.');
+        return redirect()->route('admin.orders')->with('success', "Order {$order->order_number} marked as " . str_replace('_', ' ', $data['status']) . '.');
     }
 
     /**

@@ -33,7 +33,7 @@ Route::get('/sitemap.xml', function () {
 
 Route::get('/storage/{path}', function (string $path) {
     $baseDir = realpath(storage_path('app/public'));
-    $filePath = $baseDir ? realpath($baseDir.DIRECTORY_SEPARATOR.ltrim($path, '/\\')) : false;
+    $filePath = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . ltrim($path, '/\\')) : false;
 
     abort_unless($baseDir && $filePath && str_starts_with($filePath, $baseDir) && is_file($filePath), 404);
 
@@ -49,6 +49,12 @@ Route::get('/dashboard', function () {
 Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
 Route::resource('menus', MenuController::class)->only(['show']);
 Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:15,1')->name('orders.store');
+Route::post('/coupons/validate', [OrderController::class, 'validateCoupon'])
+    ->middleware('throttle:30,1')
+    ->name('coupons.validate');
+Route::post('/coupons/available', [OrderController::class, 'availableCoupons'])
+    ->middleware('throttle:10,1')
+    ->name('coupons.available');
 Route::get('/orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
 Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])->name('orders.status');
 
@@ -120,7 +126,6 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/users/{id}/edit', [UserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
-
     });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';
