@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DeliveryArea;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\Setting;
@@ -18,6 +19,7 @@ class DeliveryAndPaymentQrTest extends TestCase
     public function test_public_customer_can_place_delivery_order_with_mmqr_payment_proof(): void
     {
         Storage::fake('public');
+        $area = DeliveryArea::create(['name' => 'Sanchaung Township', 'is_active' => true]);
         $menu = Menu::create(['name' => 'Mohinga', 'price' => 4.50, 'is_available' => true]);
         $proof = UploadedFile::fake()->image('slip.png', 400, 600);
 
@@ -25,12 +27,14 @@ class DeliveryAndPaymentQrTest extends TestCase
             'order_type' => 'delivery',
             'customer_name' => 'Su Su',
             'customer_phone' => '09123456789',
+            'delivery_area_id' => $area->id,
             'delivery_address' => 'No. 12, Pyay Road, Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'TXN998877',
+            'payment_reference' => '998877',
             'payment_proof' => $proof,
+            'notes' => 'Allergy Alert, No Cutlery',
             'items' => [
-                ['menu_id' => $menu->id, 'quantity' => 2],
+                ['menu_id' => $menu->id, 'quantity' => 2, 'notes' => 'Spice: Extra Spicy | No Peanuts'],
             ],
         ], ['Accept' => 'application/json']);
 
@@ -43,6 +47,12 @@ class DeliveryAndPaymentQrTest extends TestCase
         $order = Order::firstOrFail();
         $this->assertNotNull($order->payment_proof_path);
         Storage::disk('public')->assertExists($order->payment_proof_path);
+        $this->assertSame('Allergy Alert, No Cutlery', $order->notes);
+        $this->assertSame('Spice: Extra Spicy | No Peanuts', $order->items()->firstOrFail()->notes);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.orders'))->assertOk()->assertSee('Spice: Extra Spicy | No Peanuts');
+        $this->actingAs($admin)->get(route('admin.orders.edit', $order->id))->assertOk()->assertSee('Spice: Extra Spicy | No Peanuts');
     }
 
     public function test_delivery_order_requires_address_and_mmqr_proof_or_reference(): void
@@ -150,6 +160,18 @@ class DeliveryAndPaymentQrTest extends TestCase
         $storedPath = Setting::getValue(Setting::PAYMENT_QR_KEY);
         $this->assertNotNull($storedPath);
         Storage::disk('public')->assertExists($storedPath);
+
+        $this->actingAs($admin)
+            ->post(route('admin.settings.payments.wallet.update'), [
+                'payment_wallet_phone' => '09-777888999',
+                'payment_wallet_account_name' => 'RestoMenu Pay',
+            ])
+            ->assertRedirect(route('admin.settings.payments'));
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('09-777888999')
+            ->assertSee('RestoMenu Pay');
     }
 
     public function test_unverified_pending_orders_are_excluded_from_revenue_reports(): void
@@ -171,13 +193,14 @@ class DeliveryAndPaymentQrTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('$25.00')
-            ->assertDontSee('$125.00');
+            ->assertSee('25 MMK')
+            ->assertDontSee('125 MMK');
     }
 
     public function test_store_closed_and_delivery_fee_and_min_order_are_enforced(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        $area = DeliveryArea::create(['name' => 'Yangon Central', 'is_active' => true]);
         $menu = Menu::create(['name' => 'Fried Rice', 'price' => 5.00, 'is_available' => true]);
 
         $this->actingAs($admin)
@@ -194,7 +217,7 @@ class DeliveryAndPaymentQrTest extends TestCase
             'customer_phone' => '0912345',
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'REF-CLOSED',
+            'payment_reference' => '11223344',
             'items' => [['menu_id' => $menu->id, 'quantity' => 3]],
         ])->assertUnprocessable();
 
@@ -205,9 +228,10 @@ class DeliveryAndPaymentQrTest extends TestCase
             'order_type' => 'delivery',
             'customer_name' => 'Test User',
             'customer_phone' => '0912345',
+            'delivery_area_id' => $area->id,
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'REF-MIN',
+            'payment_reference' => '22334455',
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ])->assertUnprocessable();
 
@@ -216,9 +240,10 @@ class DeliveryAndPaymentQrTest extends TestCase
             'order_type' => 'delivery',
             'customer_name' => 'Test User',
             'customer_phone' => '0912345',
+            'delivery_area_id' => $area->id,
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'REF-UNIQUE-1',
+            'payment_reference' => '33445566',
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertCreated()
             ->assertJsonPath('delivery_fee', '2.50')
@@ -229,9 +254,35 @@ class DeliveryAndPaymentQrTest extends TestCase
             'order_type' => 'delivery',
             'customer_name' => 'Test User 2',
             'customer_phone' => '0912345',
+            'delivery_area_id' => $area->id,
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'REF-UNIQUE-1',
+            'payment_reference' => '33445566',
+            'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment_reference']);
+
+        // Non-numeric characters or too-short transaction ID are rejected
+        $this->postJson(route('orders.store'), [
+            'order_type' => 'delivery',
+            'customer_name' => 'Test User 3',
+            'customer_phone' => '0912345',
+            'delivery_area_id' => $area->id,
+            'delivery_address' => 'Yangon',
+            'payment_method' => 'mmqr',
+            'payment_reference' => 'TXN123456',
+            'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment_reference']);
+
+        $this->postJson(route('orders.store'), [
+            'order_type' => 'delivery',
+            'customer_name' => 'Test User 4',
+            'customer_phone' => '0912345',
+            'delivery_area_id' => $area->id,
+            'delivery_address' => 'Yangon',
+            'payment_method' => 'mmqr',
+            'payment_reference' => '12345',
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['payment_reference']);

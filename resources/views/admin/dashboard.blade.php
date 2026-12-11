@@ -9,7 +9,7 @@
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div class="admin-glass-card p-5">
             <p class="text-sm text-slate-500 dark:text-slate-400">Revenue today</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">${{ number_format($revenueToday, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ number_format($revenueToday, 0) }} MMK</p>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Excludes cancelled orders</p>
         </div>
         <div class="admin-glass-card p-5">
@@ -47,7 +47,7 @@
                 </div>
                 <div class="admin-glass-subcard p-4">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Sales total</p>
-                    <p class="mt-1.5 text-2xl font-bold text-orange-600 dark:text-orange-400">${{ number_format($salesTotal, 2) }}</p>
+                    <p class="mt-1.5 text-2xl font-bold text-orange-600 dark:text-orange-400">{{ number_format($salesTotal, 0) }} MMK</p>
                 </div>
             </div>
 
@@ -60,9 +60,9 @@
                                 $heightPct = 4;
                             }
                         @endphp
-                        <div class="flex flex-1 flex-col items-center gap-1.5" title="{{ $bar['date'] }}: ${{ number_format($bar['revenue'], 2) }} ({{ $bar['orders'] }} orders)">
+                        <div class="flex flex-1 flex-col items-center gap-1.5" title="{{ $bar['date'] }}: {{ number_format($bar['revenue'], 0) }} MMK ({{ $bar['orders'] }} orders)">
                             <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                                {{ $bar['revenue'] > 0 ? '$' . number_format($bar['revenue'], 0) : '' }}
+                                {{ $bar['revenue'] > 0 ? number_format($bar['revenue'], 0) : '' }}
                             </span>
                             <div class="flex h-24 w-full items-end justify-center">
                                 <div
@@ -180,7 +180,7 @@
                                 <tr class="admin-table-row">
                                     <td class="px-3 py-3 font-medium text-slate-900 dark:text-slate-100">{{ $order->order_number }}</td>
                                     <td class="px-3 py-3 text-slate-600 dark:text-slate-300">{{ $order->table?->name ? 'Table ' . $order->table->name : 'Walk-in' }}</td>
-                                    <td class="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">${{ number_format((float) $order->subtotal, 2) }}</td>
+                                    <td class="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">{{ number_format((float) $order->subtotal, 0) }} MMK</td>
                                     <td class="px-3 py-3 text-right">
                                         <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($order->status === 'in_progress' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' : ($order->status === 'cancelled' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300')) }}">
                                             {{ ucfirst(str_replace('_', ' ', $order->status)) }}

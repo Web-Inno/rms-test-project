@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Reservation;
 use App\Models\Table;
+use App\Models\TableBlock;
+use App\Models\TableSession;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -16,15 +21,44 @@ class TableController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $resource = 'tables';
         $title = 'Table';
-        $columns = ['name' => 'Name', 'capacity' => 'Capacity', 'status' => 'Status', 'qr_code_path' => 'QR code'];
+        $columns = [
+            'name' => 'Name',
+            'capacity' => 'Capacity',
+            'status' => 'Status',
+            'reservation' => 'Reservations & Blocks',
+            'qr_code_path' => 'QR code',
+        ];
         $fields = $this->formFields();
-        $records = Table::withCount('orders')->latest()->paginate(15);
+        $search = trim((string) $request->query('q', ''));
+        $filterStatus = (string) $request->query('status', '');
 
-        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records'));
+        $records = Table::withCount('orders')
+            ->with([
+                'activeSession' => fn ($q) => $q->withSum('orders as active_total', 'subtotal'),
+                'reservations' => fn ($q) => $q->whereIn('status', Reservation::BLOCKING_STATUSES)
+                    ->where('end_time', '>=', now())
+                    ->orderBy('start_time'),
+                'blocks' => fn ($q) => $q->where('ends_at', '>=', now())->orderBy('starts_at'),
+            ])
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->when(in_array($filterStatus, ['available', 'occupied', 'reserved', 'cleaning'], true), fn ($query) => $query->where('status', $filterStatus))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        $filters = [
+            'status' => [
+                'label' => 'All Statuses',
+                'value' => $filterStatus,
+                'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning'],
+            ],
+        ];
+
+        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
     }
 
     /**
@@ -40,15 +74,25 @@ class TableController extends Controller
      */
     public function store(Request $request)
     {
+        if ($request->has('name') && is_numeric($request->input('name'))) {
+            $request->merge(['name' => (string) (int) $request->input('name')]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'integer', 'min:1', 'unique:tables,name'],
             'capacity' => ['required', 'integer', 'min:1'],
-            'status' => ['sometimes', 'in:available,occupied,reserved'],
+            'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
+            'is_active' => ['sometimes', 'boolean'],
+            'is_reservable' => ['sometimes', 'boolean'],
+            'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
+            'name.unique' => 'This table number already exists. Please choose another number.',
         ]);
         $data['name'] = (string) (int) $data['name'];
+        $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+        $data['is_reservable'] = $request->has('is_reservable') ? $request->boolean('is_reservable') : true;
         $table = Table::create($data);
 
         $this->generateQrForTable($table);
@@ -264,17 +308,51 @@ class TableController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $table = Table::findOrFail($id);
+        if ($request->has('name') && is_numeric($request->input('name'))) {
+            $request->merge(['name' => (string) (int) $request->input('name')]);
+        }
+
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'integer', 'min:1', 'unique:tables,name,'.$table->id],
             'capacity' => ['sometimes', 'required', 'integer', 'min:1'],
-            'status' => ['sometimes', 'in:available,occupied,reserved'],
+            'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
+            'is_active' => ['sometimes', 'boolean'],
+            'is_reservable' => ['sometimes', 'boolean'],
+            'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
+            'name.unique' => 'This table number already exists. Please choose another number.',
         ]);
+
+        $nextActive = $request->routeIs('admin.tables.update')
+            ? $request->boolean('is_active')
+            : ($data['is_active'] ?? $table->is_active);
+        $nextReservable = $request->routeIs('admin.tables.update')
+            ? $request->boolean('is_reservable')
+            : ($data['is_reservable'] ?? $table->is_reservable);
+
+        if ((! $nextActive || ! $nextReservable) && ! $request->boolean('force_confirm')) {
+            $confirmed = $this->upcomingConfirmedReservations($table);
+            if ($confirmed->isNotEmpty()) {
+                $refs = $confirmed->pluck('booking_reference')->implode(', ');
+
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        'is_reservable' => "Warning: Table {$table->name} has {$confirmed->count()} confirmed reservation(s) ({$refs}). Existing reservations remain valid unless cancelled or reassigned. Check 'Confirm anyway' to disable new bookings for this table.",
+                    ]);
+            }
+        }
+
         if (isset($data['name'])) {
             $data['name'] = (string) (int) $data['name'];
         }
+        if ($request->routeIs('admin.tables.update')) {
+            $data['is_active'] = $nextActive;
+            $data['is_reservable'] = $nextReservable;
+        }
+
         $nameChanged = isset($data['name']) && $data['name'] !== (string) $table->name;
         $table->update($data);
 
@@ -289,11 +367,121 @@ class TableController extends Controller
     {
         $table = Table::findOrFail($id);
         $data = $request->validate([
-            'status' => ['required', 'in:available,occupied,reserved'],
+            'status' => ['required', 'in:available,occupied,reserved,cleaning'],
         ]);
         $table->update(['status' => $data['status']]);
 
         return redirect()->route('admin.tables')->with('success', "Table {$table->name} is now {$data['status']}.");
+    }
+
+    public function toggleReservable(Request $request, int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $nextReservable = ! $table->is_reservable;
+
+        if (! $nextReservable && ! $request->boolean('force_confirm')) {
+            $confirmed = $this->upcomingConfirmedReservations($table);
+            if ($confirmed->isNotEmpty()) {
+                $refs = $confirmed->pluck('booking_reference')->implode(', ');
+
+                return back()->withErrors([
+                    'is_reservable' => "Warning: Table {$table->name} has {$confirmed->count()} confirmed reservation(s) ({$refs}). Existing bookings remain valid; manage them or confirm explicitly to stop new reservations.",
+                ]);
+            }
+        }
+
+        $table->update(['is_reservable' => $nextReservable]);
+        $state = $nextReservable ? 'reservable' : 'not reservable';
+
+        return redirect()->route('admin.tables')->with('success', "Table {$table->name} marked as {$state}.");
+    }
+
+    public function storeBlock(Request $request, int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $data = $request->validate([
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $startsAt = \Carbon\Carbon::parse($data['starts_at']);
+        $endsAt = \Carbon\Carbon::parse($data['ends_at']);
+
+        if (! $request->boolean('force_confirm')) {
+            $overlappingConfirmed = $table->reservations()
+                ->whereIn('status', [Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED])
+                ->where('start_time', '<', $endsAt)
+                ->where('end_time', '>', $startsAt)
+                ->get();
+
+            if ($overlappingConfirmed->isNotEmpty()) {
+                $refs = $overlappingConfirmed->pluck('booking_reference')->implode(', ');
+
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        'starts_at' => "Warning: This block overlaps confirmed reservation(s) ({$refs}). Existing reservations will stay valid unless cancelled or reassigned. Check 'Force block anyway' to proceed.",
+                    ]);
+            }
+        }
+
+        $table->blocks()->create([
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'reason' => filled($data['reason'] ?? null) ? trim($data['reason']) : null,
+            'created_by' => Auth::id(),
+        ]);
+
+        return redirect()
+            ->route('admin.tables.edit', $table->id)
+            ->with('success', "Block added for Table {$table->name}.");
+    }
+
+    public function destroyBlock(int $id, TableBlock $block): RedirectResponse
+    {
+        abort_unless((int) $block->table_id === $id, 404);
+        $block->delete();
+
+        return redirect()
+            ->route('admin.tables.edit', $id)
+            ->with('success', 'Table block removed.');
+    }
+
+    public function closeSession(Request $request, int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $nextStatus = $request->input('next_status', 'cleaning');
+        if (! in_array($nextStatus, ['cleaning', 'available'], true)) {
+            $nextStatus = 'cleaning';
+        }
+
+        DB::transaction(function () use ($table, $nextStatus) {
+            $activeSessionIds = TableSession::where('table_id', $table->id)
+                ->where('status', 'active')
+                ->pluck('id');
+
+            TableSession::where('table_id', $table->id)
+                ->where('status', 'active')
+                ->update([
+                    'status' => 'closed',
+                    'closed_at' => now(),
+                    'closed_by' => Auth::id(),
+                ]);
+
+            if ($activeSessionIds->isNotEmpty()) {
+                Reservation::whereIn('table_session_id', $activeSessionIds)
+                    ->where('status', Reservation::STATUS_SEATED)
+                    ->update([
+                        'status' => Reservation::STATUS_COMPLETED,
+                        'qr_token' => null,
+                    ]);
+            }
+
+            $table->update(['status' => $nextStatus]);
+        });
+
+        return redirect()->route('admin.tables')->with('success', "Session closed for Table {$table->name}; table marked {$nextStatus}.");
     }
 
     /**
@@ -312,21 +500,63 @@ class TableController extends Controller
         return redirect()->route('admin.tables')->with('success', 'Table deleted successfully.');
     }
 
+    private function upcomingConfirmedReservations(Table $table)
+    {
+        return $table->reservations()
+            ->whereIn('status', [Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED])
+            ->where('end_time', '>=', now())
+            ->orderBy('start_time')
+            ->get();
+    }
+
     private function resourceForm(?Table $record): View
     {
+        if ($record) {
+            $record->load([
+                'blocks' => fn ($q) => $q->orderByDesc('starts_at'),
+                'reservations' => fn ($q) => $q->whereIn('status', Reservation::BLOCKING_STATUSES)
+                    ->where('end_time', '>=', now())
+                    ->orderBy('start_time'),
+            ]);
+        }
         $resource = 'tables';
         $title = 'Table';
-        $fields = $this->formFields();
+        $fields = $this->formFields($record);
 
         return view('admin.crud.form', compact('resource', 'title', 'fields', 'record'));
     }
 
-    private function formFields(): array
+    private function formFields(?Table $record = null): array
     {
-        return [
-            'name' => ['label' => 'Table Number', 'type' => 'number', 'required' => true, 'min' => '1', 'step' => '1'],
-            'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1'],
-            'status' => ['label' => 'Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved']],
+        $nameField = [
+            'label' => 'Table Number',
+            'type' => 'number',
+            'required' => true,
+            'min' => '1',
+            'step' => '1',
         ];
+        if (! $record) {
+            $nameField['default'] = (string) $this->nextTableNumber();
+        }
+
+        return [
+            'name' => $nameField,
+            'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1', 'default' => '4'],
+            'deposit_amount' => ['label' => 'Custom Table Deposit (MMK, optional for Per-Table mode)', 'type' => 'number', 'min' => '0', 'step' => '1', 'nullable' => true],
+            'status' => ['label' => 'Live Dining Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning']],
+            'is_active' => ['label' => 'Table Active (Available in system)', 'type' => 'checkbox', 'default' => true],
+            'is_reservable' => ['label' => 'Reservable (Eligible for customer bookings)', 'type' => 'checkbox', 'default' => true],
+        ];
+    }
+
+    private function nextTableNumber(): int
+    {
+        $maxNumber = Table::query()
+            ->pluck('name')
+            ->filter(fn ($name): bool => is_numeric($name) && (int) $name >= 1)
+            ->map(fn ($name): int => (int) $name)
+            ->max();
+
+        return ($maxNumber ?? 0) + 1;
     }
 }

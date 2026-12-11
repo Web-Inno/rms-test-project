@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
 
     <title>@yield('title', 'Admin Panel')</title>
@@ -95,6 +96,7 @@
 
                 @php
                     $pendingOrdersCount = \App\Models\Order::where('status', 'pending')->count();
+                    $pendingReservationsCount = \App\Models\Reservation::where('status', \App\Models\Reservation::STATUS_PENDING_REVIEW)->count();
                     $navGroups = [
                         'Overview' => [
                             [
@@ -136,13 +138,20 @@
                                 'active' => 'admin.tables*',
                                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />',
                             ],
+                            [
+                                'label' => 'Reservations',
+                                'route' => 'admin.reservations.index',
+                                'active' => 'admin.reservations*',
+                                'badge' => $pendingReservationsCount > 0 ? $pendingReservationsCount : null,
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />',
+                            ],
                         ],
                         'System' => [
                             [
-                                'label' => 'Payment QR',
-                                'route' => 'admin.payment-qr',
-                                'active' => 'admin.payment-qr*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4 0h-2m0-3v6" />',
+                                'label' => 'Settings',
+                                'route' => 'admin.settings',
+                                'active' => 'admin.settings*|admin.payment-qr*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3a1.7 1.7 0 013.4 0 1.7 1.7 0 002.6 1.1 1.7 1.7 0 012.4 2.4 1.7 1.7 0 001.1 2.6 1.7 1.7 0 010 3.4 1.7 1.7 0 00-1.1 2.6 1.7 1.7 0 01-2.4 2.4 1.7 1.7 0 00-2.6 1.1 1.7 1.7 0 01-3.4 0 1.7 1.7 0 00-2.6-1.1 1.7 1.7 0 01-2.4-2.4 1.7 1.7 0 00-1.1-2.6 1.7 1.7 0 010-3.4 1.7 1.7 0 001.1-2.6 1.7 1.7 0 012.4-2.4 1.7 1.7 0 002.6-1.1z" /><circle cx="12" cy="12" r="3" />',
                             ],
                             [
                                 'label' => 'Users',
@@ -228,7 +237,7 @@
 
                 <!-- Top navbar -->
                 <header
-                    class="relative mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-orange-200/60 bg-white/70 px-4 py-4 shadow-lg shadow-orange-500/5 backdrop-blur-xl dark:border-orange-500/20 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
+                    class="relative z-40 mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-orange-200/60 bg-white/70 px-4 py-4 shadow-lg shadow-orange-500/5 backdrop-blur-xl dark:border-orange-500/20 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
 
                     <!-- Hamburger and page heading -->
                     <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
@@ -267,6 +276,64 @@
 
                     <!-- Navbar actions -->
                     <div class="ml-auto flex shrink-0 items-center gap-3">
+                        <div class="relative" id="admin-notifications-root"
+                            data-fetch-url="{{ route('admin.notifications.index') }}"
+                            data-read-all-url="{{ route('admin.notifications.read-all') }}"
+                            data-read-url-template="{{ route('admin.notifications.read', ['id' => '__ID__']) }}">
+                            <button
+                                type="button"
+                                id="admin-notif-bell"
+                                aria-label="Open notifications"
+                                aria-expanded="false"
+                                class="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200/80 bg-white/75 text-stone-600 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700/70 dark:bg-stone-800/75 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                            >
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0h6z" />
+                                </svg>
+                                <span id="admin-notif-badge" class="hidden absolute -right-1.5 -top-1.5 min-w-[1.1rem] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white shadow">
+                                    0
+                                </span>
+                            </button>
+
+                            <div
+                                id="admin-notif-panel"
+                                class="hidden fixed inset-x-4 top-20 z-50 rounded-2xl border border-orange-200/80 bg-white/95 p-3 shadow-2xl backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80"
+                            >
+                                <div class="flex items-center justify-between border-b border-stone-200/80 pb-2.5 dark:border-stone-800">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <p class="text-sm font-bold text-stone-900 dark:text-white">Notifications</p>
+                                            <span id="admin-notif-ws-status" class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+                                                Connecting
+                                            </span>
+                                        </div>
+                                        <p id="admin-notif-audio-status" class="text-[11px] text-stone-500 dark:text-stone-400"></p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" id="admin-notif-test-sound" class="rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-orange-50 hover:text-orange-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                                            Test Sound
+                                        </button>
+                                        <button type="button" id="admin-notif-mark-all" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-orange-600 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-500/15">
+                                            Mark all read
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="admin-notif-list" class="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                                    <p class="py-6 text-center text-xs text-stone-400">Loading notifications...</p>
+                                </div>
+
+                                <div class="mt-2.5 flex items-center justify-between border-t border-stone-200/80 pt-2 text-[11px] dark:border-stone-800">
+                                    <a href="{{ route('admin.settings.notifications') }}" class="font-semibold text-orange-600 hover:underline dark:text-orange-400">
+                                        Sound &amp; Store Settings
+                                    </a>
+                                    <a href="{{ route('admin.orders') }}" class="font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200">
+                                        View Orders &rarr;
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
                         <button
                             type="button"
                             id="admin-theme-toggle"
@@ -525,6 +592,253 @@
                     } catch (e) {}
                 });
             });
+        })();
+
+        // Admin in-app notifications: persisted history + Laravel Reverb real-time Echo listener
+        (function () {
+            const root = document.getElementById('admin-notifications-root');
+            if (!root) return;
+
+            const bell = document.getElementById('admin-notif-bell');
+            const panel = document.getElementById('admin-notif-panel');
+            const badge = document.getElementById('admin-notif-badge');
+            const listEl = document.getElementById('admin-notif-list');
+            const markAllBtn = document.getElementById('admin-notif-mark-all');
+            const testSoundBtn = document.getElementById('admin-notif-test-sound');
+            const audioStatusEl = document.getElementById('admin-notif-audio-status');
+            const wsStatusEl = document.getElementById('admin-notif-ws-status');
+
+            const fetchUrl = root.dataset.fetchUrl;
+            const readAllUrl = root.dataset.readAllUrl;
+            const readUrlTemplate = root.dataset.readUrlTemplate;
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+            const seenIds = new Set();
+            const seenEventKeys = new Set();
+            let cachedItems = [];
+            let unreadCount = 0;
+            let currentSound = { sound_enabled: true, sound_url: '', volume: 80 };
+
+            const escapeHtml = (str) => String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            const setWsStatus = (label, tone = 'neutral') => {
+                if (!wsStatusEl) return;
+                wsStatusEl.textContent = label;
+                const styles = {
+                    live: 'rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+                    warn: 'rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+                    neutral: 'rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400',
+                };
+                wsStatusEl.className = styles[tone] || styles.neutral;
+            };
+
+            const playAlertSound = async (isManualTest = false) => {
+                if (!currentSound.sound_url) return;
+                if (!isManualTest && !currentSound.sound_enabled) return;
+
+                try {
+                    const audio = new Audio(currentSound.sound_url);
+                    audio.volume = Math.max(0, Math.min(1, Number(currentSound.volume ?? 80) / 100));
+                    await audio.play();
+                    if (audioStatusEl) {
+                        audioStatusEl.textContent = isManualTest ? 'Sound unlocked & ready' : '';
+                        audioStatusEl.className = 'text-[11px] text-emerald-600 dark:text-emerald-400';
+                    }
+                } catch (err) {
+                    if (audioStatusEl) {
+                        audioStatusEl.textContent = 'Sound blocked by browser — click Test Sound to enable';
+                        audioStatusEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
+                    }
+                }
+            };
+
+            const showOrderToast = (payload) => {
+                let container = document.getElementById('admin-realtime-toast-container');
+                if (!container) {
+                    container = document.createElement('div');
+                    container.id = 'admin-realtime-toast-container';
+                    container.className = 'fixed bottom-4 right-4 z-[80] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0';
+                    document.body.appendChild(container);
+                }
+
+                const toast = document.createElement('div');
+                toast.className = 'rounded-2xl border border-orange-300/80 bg-white/95 p-4 shadow-2xl shadow-orange-500/15 backdrop-blur-xl dark:border-orange-500/40 dark:bg-stone-900/95';
+                const tableTag = payload.table_name ? `Table ${escapeHtml(payload.table_name)} · ` : '';
+                const typeLabel = escapeHtml(String(payload.order_type || 'order').replace('_', '-').toUpperCase());
+
+                toast.innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">${typeLabel}</p>
+                            <p class="mt-0.5 text-sm font-bold text-stone-900 dark:text-white">${escapeHtml(payload.title || payload.order_number)}</p>
+                            <p class="mt-0.5 text-xs text-stone-600 dark:text-stone-300">${tableTag}${escapeHtml(payload.body)}</p>
+                            <div class="mt-2.5 flex items-center gap-3">
+                                <a href="${escapeHtml(payload.url || '#')}" class="inline-flex items-center rounded-lg bg-orange-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-orange-600">
+                                    Open Order
+                                </a>
+                                <button type="button" data-toast-close class="text-xs font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200">
+                                    Dismiss
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                toast.querySelector('[data-toast-close]')?.addEventListener('click', () => toast.remove());
+                container.appendChild(toast);
+                window.setTimeout(() => toast.remove(), 12000);
+            };
+
+            const renderNotifications = () => {
+                if (badge) {
+                    badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                    badge.classList.toggle('hidden', unreadCount <= 0);
+                    badge.classList.toggle('inline-flex', unreadCount > 0);
+                }
+
+                if (!listEl) return;
+
+                if (!cachedItems.length) {
+                    listEl.innerHTML = '<p class="py-6 text-center text-xs text-stone-400">No notifications yet.</p>';
+                    return;
+                }
+
+                listEl.innerHTML = cachedItems.map((item) => {
+                    const bgClass = item.is_read
+                        ? 'bg-transparent hover:bg-stone-100/80 dark:hover:bg-stone-800/70'
+                        : 'bg-orange-50/80 hover:bg-orange-100/80 dark:bg-orange-500/15 dark:hover:bg-orange-500/25';
+                    const dot = item.is_read
+                        ? ''
+                        : '<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500"></span>';
+                    return `
+                        <a href="${escapeHtml(item.url || '#')}" data-notif-item="${Number(item.id)}" data-notif-read="${item.is_read ? '1' : '0'}"
+                           class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition ${bgClass}">
+                            ${dot}
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-xs font-semibold text-stone-900 dark:text-white">${escapeHtml(item.title)}</p>
+                                <p class="mt-0.5 line-clamp-2 text-[11px] text-stone-600 dark:text-stone-300">${escapeHtml(item.body)}</p>
+                                <p class="mt-1 text-[10px] text-stone-400">${escapeHtml(item.created_at_human)}</p>
+                            </div>
+                        </a>
+                    `;
+                }).join('');
+            };
+
+            const loadPersistedNotifications = async () => {
+                try {
+                    const res = await fetch(fetchUrl, { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data.sound) currentSound = data.sound;
+
+                    const items = Array.isArray(data.items) ? data.items : [];
+                    items.forEach((it) => {
+                        if (it.id) seenIds.add(Number(it.id));
+                    });
+                    cachedItems = items;
+                    unreadCount = Number(data.unread_count || 0);
+
+                    if (audioStatusEl && !audioStatusEl.textContent && !currentSound.sound_enabled) {
+                        audioStatusEl.textContent = 'Sound muted';
+                    }
+
+                    renderNotifications();
+                } catch {}
+            };
+
+            const handleIncomingOrderBroadcast = (payload) => {
+                const nid = Number(payload.notification_id || 0);
+                const eKey = String(payload.event_key || '');
+                if ((nid && seenIds.has(nid)) || (eKey && seenEventKeys.has(eKey))) {
+                    return;
+                }
+                if (nid) seenIds.add(nid);
+                if (eKey) seenEventKeys.add(eKey);
+
+                cachedItems.unshift({
+                    id: nid,
+                    order_id: payload.order_id,
+                    title: payload.title,
+                    body: payload.body,
+                    url: payload.url,
+                    is_read: false,
+                    play_sound: Boolean(payload.play_sound),
+                    created_at_human: payload.created_at_human || 'Just now',
+                });
+                cachedItems = cachedItems.slice(0, 15);
+                unreadCount += 1;
+                renderNotifications();
+                showOrderToast(payload);
+
+                if (payload.play_sound) {
+                    playAlertSound(false);
+                }
+            };
+
+            bell?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isHidden = panel?.classList.contains('hidden');
+                panel?.classList.toggle('hidden', !isHidden);
+                bell.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!root.contains(e.target)) {
+                    panel?.classList.add('hidden');
+                    bell?.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            listEl?.addEventListener('click', (e) => {
+                const link = e.target.closest('[data-notif-item]');
+                if (!link) return;
+                const id = link.dataset.notifItem;
+                if (id && link.dataset.notifRead !== '1') {
+                    const url = readUrlTemplate.replace('__ID__', id);
+                    fetch(url, {
+                        method: 'PATCH',
+                        keepalive: true,
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    }).catch(() => {});
+                }
+            });
+
+            markAllBtn?.addEventListener('click', async () => {
+                await fetch(readAllUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                }).catch(() => {});
+                loadPersistedNotifications();
+            });
+
+            testSoundBtn?.addEventListener('click', () => playAlertSound(true));
+
+            loadPersistedNotifications();
+
+            if (window.Echo) {
+                const pusherConn = window.Echo.connector?.pusher?.connection;
+                let hasConnectedOnce = false;
+                if (pusherConn) {
+                    pusherConn.bind('connected', () => {
+                        setWsStatus('Live', 'live');
+                        if (hasConnectedOnce) {
+                            loadPersistedNotifications();
+                        }
+                        hasConnectedOnce = true;
+                    });
+                    pusherConn.bind('connecting', () => setWsStatus('Reconnecting...', 'warn'));
+                    pusherConn.bind('unavailable', () => setWsStatus('Offline', 'warn'));
+                    pusherConn.bind('disconnected', () => setWsStatus('Offline', 'warn'));
+                }
+
+                window.Echo.private('admin.orders')
+                    .listen('.order.created', handleIncomingOrderBroadcast);
+            } else {
+                setWsStatus('WS Not Configured', 'neutral');
+            }
         })();
     </script>
 

@@ -20,20 +20,50 @@ class MenuController extends Controller
         if ($request->routeIs('admin.menus')) {
             $resource = 'menus';
             $title = 'Menu';
-            $columns = ['image_url' => 'Image', 'name' => 'Name', 'category' => 'Category', 'price' => 'Price', 'is_available' => 'Available'];
+            $columns = ['image_url' => 'Image', 'name' => 'Name', 'category' => 'Category', 'price' => 'Price', 'stock_quantity' => 'Stock', 'is_available' => 'Available'];
             $fields = $this->formFields();
             $search = trim((string) $request->query('q', ''));
+            $filterCategory = (string) $request->query('category', '');
+            $filterAvailability = (string) $request->query('availability', '');
+            $filterStock = (string) $request->query('stock', '');
+
             $records = Menu::query()
                 ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
                         ->orWhere('category', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%");
                 }))
+                ->when($filterCategory !== '', fn ($query) => $query->where('category', $filterCategory))
+                ->when($filterAvailability === 'available', fn ($query) => $query->where('is_available', true))
+                ->when($filterAvailability === 'hidden', fn ($query) => $query->where('is_available', false))
+                ->when($filterStock === 'out', fn ($query) => $query->whereNotNull('stock_quantity')->where('stock_quantity', '<=', 0))
+                ->when($filterStock === 'low', fn ($query) => $query->whereNotNull('stock_quantity')->whereBetween('stock_quantity', [1, 5]))
+                ->when($filterStock === 'in_stock', fn ($query) => $query->where(fn ($q) => $q->whereNull('stock_quantity')->orWhere('stock_quantity', '>', 0)))
+                ->when($filterStock === 'unlimited', fn ($query) => $query->whereNull('stock_quantity'))
                 ->latest()
                 ->paginate(15)
                 ->withQueryString();
 
-            return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search'));
+            $categoryOptions = Category::query()->orderBy('name')->pluck('name', 'name')->all();
+            $filters = [
+                'category' => [
+                    'label' => 'All Categories',
+                    'value' => $filterCategory,
+                    'options' => $categoryOptions,
+                ],
+                'availability' => [
+                    'label' => 'All Availability',
+                    'value' => $filterAvailability,
+                    'options' => ['available' => 'Available', 'hidden' => 'Hidden'],
+                ],
+                'stock' => [
+                    'label' => 'All Stock',
+                    'value' => $filterStock,
+                    'options' => ['in_stock' => 'In Stock', 'low' => 'Low Stock (1-5)', 'out' => 'Out of Stock', 'unlimited' => 'Unlimited'],
+                ],
+            ];
+
+            return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
         }
 
         $validated = $request->validate([
@@ -85,6 +115,7 @@ class MenuController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'category' => ['nullable', 'string', 'max:255'],
             'is_available' => ['sometimes', 'boolean'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:5120'],
         ]);
         $data['is_available'] = $request->boolean('is_available');
@@ -139,6 +170,7 @@ class MenuController extends Controller
             'price' => ['sometimes', 'required', 'numeric', 'min:0'],
             'category' => ['nullable', 'string', 'max:255'],
             'is_available' => ['sometimes', 'boolean'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:5120'],
         ]);
         $data['is_available'] = $request->boolean('is_available');
@@ -183,7 +215,7 @@ class MenuController extends Controller
         return [
             'name' => ['label' => 'Name', 'type' => 'text', 'required' => true],
             'description' => ['label' => 'Description', 'type' => 'textarea'],
-            'price' => ['label' => 'Price', 'type' => 'number', 'required' => true, 'step' => '0.01', 'min' => '0'],
+            'price' => ['label' => 'Price (MMK)', 'type' => 'number', 'required' => true, 'step' => '1', 'min' => '0'],
             'category' => [
                 'label' => 'Category',
                 'type' => 'searchable_select',
@@ -192,6 +224,7 @@ class MenuController extends Controller
                 'options' => Category::query()->orderBy('name')->pluck('name', 'name')->all(),
             ],
             'image' => ['label' => 'Menu image', 'type' => 'file', 'accept' => 'image/*'],
+            'stock_quantity' => ['label' => 'In-Stock Qty (blank = unlimited)', 'type' => 'number', 'min' => '0', 'step' => '1'],
             'is_available' => ['label' => 'Available', 'type' => 'checkbox'],
         ];
     }

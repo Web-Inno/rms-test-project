@@ -44,17 +44,36 @@
                         @if ($record->table)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Table:</span> Table {{ $record->table->name }}</p>
                         @endif
+                        @if ($record->session)
+                            <p>
+                                <span class="font-semibold text-slate-900 dark:text-white">Dining Session:</span>
+                                #{{ $record->session->id }} (Code {{ $record->session->join_code }} · {{ ucfirst($record->session->status) }})
+                                — Session Total: {{ number_format((float) $record->session->orders->where('status', '!=', 'cancelled')->sum('subtotal'), 0) }} MMK
+                            </p>
+                        @endif
                         @if ($record->customer_name)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Customer:</span> {{ $record->customer_name }}</p>
                         @endif
                         @if ($record->customer_phone)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Phone:</span> {{ $record->customer_phone }}</p>
                         @endif
+                        @if ($record->delivery_area_name)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Area:</span> {{ $record->delivery_area_name }}</p>
+                        @endif
                         @if ($record->delivery_address)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Address:</span> {{ $record->delivery_address }}</p>
                         @endif
+                        @if ((float) ($record->delivery_fee ?? 0) > 0)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Fee Applied:</span> {{ number_format((float) $record->delivery_fee, 0) }} MMK</p>
+                        @endif
                         <p><span class="font-semibold text-slate-900 dark:text-white">Payment Method:</span> {{ strtoupper($record->payment_method ?? 'mmqr') }}</p>
                         <p><span class="font-semibold text-slate-900 dark:text-white">Transaction Ref:</span> {{ $record->payment_reference ?: '—' }}</p>
+                        @if ($record->paymentReviewer)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Reviewed By:</span> {{ $record->paymentReviewer->name }} ({{ $record->payment_reviewed_at?->format('M j, H:i') }})</p>
+                        @endif
+                        @if ($record->cashCollector)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Cash Collected By:</span> {{ $record->cashCollector->name }} at {{ ucfirst($record->cash_collection_point ?? 'counter') }} ({{ $record->cash_collected_at?->format('M j, H:i') }})</p>
+                        @endif
                         @if ($record->rejection_reason)
                             <p class="rounded-lg bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                                 <span class="font-semibold">Rejection / Refund Reason:</span> {{ $record->rejection_reason }}
@@ -133,16 +152,39 @@
                     </div>
                     <ul class="mt-3 divide-y divide-slate-200/60 text-sm text-slate-700 dark:divide-slate-700/60 dark:text-slate-300">
                         @foreach ($record->items as $item)
-                            <li class="flex justify-between gap-3 py-2">
-                                <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
-                                <span class="font-medium">${{ number_format((float) $item->unit_price * $item->quantity, 2) }}</span>
+                            <li class="py-2">
+                                <div class="flex justify-between gap-3">
+                                    <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
+                                    <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
+                                </div>
+                                @if ($item->notes)
+                                    <p class="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                        Kitchen instruction: {{ $item->notes }}
+                                    </p>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
-                    <p class="mt-3 flex justify-between border-t border-stone-200/70 pt-3 text-sm font-bold text-stone-900 dark:border-stone-700/60 dark:text-white">
-                        <span>Subtotal</span>
-                        <span class="text-orange-600 dark:text-orange-400">${{ number_format((float) $record->subtotal, 2) }}</span>
-                    </p>
+                    @php
+                        $itemsSubtotal = $record->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+                        $deliveryFee = (float) ($record->delivery_fee ?? 0);
+                    @endphp
+                    <div class="mt-3 space-y-1.5 border-t border-stone-200/70 pt-3 text-sm dark:border-stone-700/60">
+                        <p class="flex justify-between text-slate-600 dark:text-slate-300">
+                            <span>Items Subtotal</span>
+                            <span class="font-medium">{{ number_format($itemsSubtotal, 0) }} MMK</span>
+                        </p>
+                        @if ($deliveryFee > 0 || $record->order_type === 'delivery')
+                            <p class="flex justify-between text-slate-600 dark:text-slate-300">
+                                <span>Delivery Fee</span>
+                                <span class="font-medium">{{ number_format($deliveryFee, 0) }} MMK</span>
+                            </p>
+                        @endif
+                        <p class="flex justify-between pt-1 text-base font-bold text-stone-900 dark:text-white">
+                            <span>Total</span>
+                            <span class="text-orange-600 dark:text-orange-400">{{ number_format((float) $record->subtotal, 0) }} MMK</span>
+                        </p>
+                    </div>
                 </section>
             @endif
 
@@ -151,11 +193,11 @@
                     @php
                         $value = $field['type'] === 'password'
                             ? ''
-                            : old($name, $record?->{$name} ?? ($name === 'is_available' ? true : null));
+                            : old($name, $record?->{$name} ?? ($field['default'] ?? ($name === 'is_available' ? true : null)));
                         $isFullWidth = in_array($field['type'], ['textarea', 'file', 'checkbox'], true) || count($fields) === 1;
                         $inputClasses = 'w-full rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-sm text-stone-900 backdrop-blur outline-none transition placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100 dark:placeholder:text-stone-500';
                     @endphp
-                    <div class="{{ $isFullWidth ? 'sm:col-span-2' : '' }}">
+                    <div class="{{ $isFullWidth ? 'sm:col-span-2' : '' }}" data-field-name="{{ $name }}">
                         @if ($field['type'] === 'checkbox')
                             <label class="admin-glass-subcard flex cursor-pointer items-center justify-between gap-4 p-4">
                                 <div>
@@ -261,6 +303,18 @@
                                         </p>
                                     </div>
                                 </div>
+                            @elseif ($field['type'] === 'checkbox')
+                                <label class="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-stone-200/80 bg-white/60 px-3.5 py-2.5 text-sm font-medium text-stone-800 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100">
+                                    <input
+                                        id="{{ $name }}"
+                                        name="{{ $name }}"
+                                        type="checkbox"
+                                        value="1"
+                                        @checked((bool) old($name, $record ? $record->{$name} : ($field['default'] ?? false)))
+                                        class="h-4 w-4 rounded border-stone-300 text-orange-600 focus:ring-orange-500"
+                                    >
+                                    <span>{{ $field['label'] }}</span>
+                                </label>
                             @elseif ($field['type'] === 'select')
                                 <select id="{{ $name }}" name="{{ $name }}" class="{{ $inputClasses }}">
                                     @if ($field['nullable'] ?? false)
@@ -285,6 +339,15 @@
                 @endforeach
             </div>
 
+            @if ($errors->has('is_reservable'))
+                <div class="mt-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-xs text-amber-900 dark:border-amber-600/40 dark:bg-amber-950/50 dark:text-amber-200">
+                    <label class="inline-flex cursor-pointer items-center gap-2 font-semibold">
+                        <input type="checkbox" name="force_confirm" value="1" class="h-4 w-4 rounded border-amber-400 text-orange-600 focus:ring-orange-500">
+                        <span>Confirm anyway (existing confirmed reservations will remain valid)</span>
+                    </label>
+                </div>
+            @endif
+
             <div class="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-stone-200/70 pt-5 dark:border-stone-700/60">
                 <a href="{{ route("admin.{$resource}") }}" class="rounded-xl border border-stone-200/80 bg-white/75 px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-white dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:hover:bg-stone-800">Cancel</a>
                 <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">
@@ -293,6 +356,72 @@
             </div>
         </form>
     </div>
+
+    @if ($resource === 'tables' && $record)
+        <div id="table-blocks" class="admin-glass-card mx-auto mt-6 max-w-4xl p-6 sm:p-8 space-y-5">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Table Blocks (Maintenance &amp; Private Events)</h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Block Table {{ $record->name }} for a specific date/time range. Blocked tables are excluded from customer reservation availability during that period.
+                </p>
+            </div>
+
+            @if ($errors->has('starts_at'))
+                <div role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-600/40 dark:bg-amber-950/50 dark:text-amber-200">
+                    {{ $errors->first('starts_at') }}
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.tables.blocks.store', $record->id) }}" class="grid gap-4 sm:grid-cols-3">
+                @csrf
+                <div>
+                    <label for="block_starts_at" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Start Date &amp; Time</label>
+                    <input id="block_starts_at" name="starts_at" type="datetime-local" value="{{ old('starts_at') }}" required class="{{ $inputClasses }}">
+                </div>
+                <div>
+                    <label for="block_ends_at" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">End Date &amp; Time</label>
+                    <input id="block_ends_at" name="ends_at" type="datetime-local" value="{{ old('ends_at') }}" required class="{{ $inputClasses }}">
+                </div>
+                <div>
+                    <label for="block_reason" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Reason (Optional)</label>
+                    <input id="block_reason" name="reason" type="text" maxlength="255" value="{{ old('reason') }}" placeholder="Maintenance, VIP event..." class="{{ $inputClasses }}">
+                </div>
+                @if ($errors->has('starts_at'))
+                    <div class="sm:col-span-3">
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                            <input type="checkbox" name="force_confirm" value="1" class="h-4 w-4 rounded border-amber-400 text-orange-600">
+                            <span>Force block anyway (keep overlapping confirmed reservations valid)</span>
+                        </label>
+                    </div>
+                @endif
+                <div class="sm:col-span-3 flex justify-end">
+                    <button type="submit" class="admin-btn-primary px-4 py-2 text-sm">Add Block</button>
+                </div>
+            </form>
+
+            <div class="space-y-2">
+                @forelse ($record->blocks ?? [] as $block)
+                    <div class="admin-glass-subcard flex flex-wrap items-center justify-between gap-3 p-3 text-xs">
+                        <div>
+                            <p class="font-semibold text-slate-900 dark:text-white">
+                                {{ $block->starts_at->format('M j, Y g:i A') }} &ndash; {{ $block->ends_at->format('M j, Y g:i A') }}
+                            </p>
+                            @if ($block->reason)
+                                <p class="text-slate-500 dark:text-slate-400">{{ $block->reason }}</p>
+                            @endif
+                        </div>
+                        <form method="POST" action="{{ route('admin.tables.blocks.destroy', [$record->id, $block->id]) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="admin-btn-danger px-3 py-1 text-xs">Remove</button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-500 dark:text-slate-400">No active or scheduled blocks for this table.</p>
+                @endforelse
+            </div>
+        </div>
+    @endif
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -384,6 +513,33 @@
                     if (event.key === 'Escape') closePanel();
                 });
             });
+
+            // Dynamic order form visibility based on Order Type & Payment/Order Status
+            const orderTypeSelect = document.getElementById('order_type');
+            if (orderTypeSelect) {
+                const tableField = document.querySelector('[data-field-name="table_id"]');
+                const addressField = document.querySelector('[data-field-name="delivery_address"]');
+                const rejectionField = document.querySelector('[data-field-name="rejection_reason"]');
+                const paymentStatusSelect = document.getElementById('payment_status');
+                const orderStatusSelect = document.getElementById('status');
+
+                const syncOrderFormFields = () => {
+                    const type = orderTypeSelect.value;
+                    if (tableField) tableField.classList.toggle('hidden', type !== 'dine_in');
+                    if (addressField) addressField.classList.toggle('hidden', type !== 'delivery');
+                    if (rejectionField) {
+                        const isRejectedOrCancelled =
+                            paymentStatusSelect?.value === 'rejected_refunded' ||
+                            orderStatusSelect?.value === 'cancelled';
+                        rejectionField.classList.toggle('hidden', !isRejectedOrCancelled);
+                    }
+                };
+
+                orderTypeSelect.addEventListener('change', syncOrderFormFields);
+                paymentStatusSelect?.addEventListener('change', syncOrderFormFields);
+                orderStatusSelect?.addEventListener('change', syncOrderFormFields);
+                syncOrderFormFields();
+            }
         });
     </script>
 @endsection

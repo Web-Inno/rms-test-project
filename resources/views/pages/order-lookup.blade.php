@@ -88,7 +88,7 @@
                     @foreach ($order->items as $item)
                         <li class="flex justify-between gap-3 py-2">
                             <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Menu item' }}</span>
-                            <span class="font-medium">${{ number_format((float) $item->unit_price * $item->quantity, 2) }}</span>
+                            <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
                         </li>
                     @endforeach
                 </ul>
@@ -97,15 +97,26 @@
                     @if ((float) $order->delivery_fee > 0)
                         <div class="flex justify-between text-stone-600">
                             <span>Delivery fee</span>
-                            <span>${{ number_format((float) $order->delivery_fee, 2) }}</span>
+                            <span>{{ number_format((float) $order->delivery_fee, 0) }} MMK</span>
                         </div>
                     @endif
                     <div class="flex justify-between font-bold text-stone-900">
                         <span>Total</span>
-                        <span class="text-orange-600">${{ number_format((float) $order->subtotal, 2) }}</span>
+                        <span class="text-orange-600">{{ number_format((float) $order->subtotal, 0) }} MMK</span>
                     </div>
                 </div>
             </section>
+        @endif
+        @if ($order)
+            <script>
+                (() => {
+                    const refresh = () => window.location.reload();
+                    if (window.Echo) {
+                        window.Echo.channel(@json('order.'.$order->order_number)).listen('.order.updated', refresh);
+                        window.Echo.connector?.pusher?.connection?.bind('connected', refresh);
+                    }
+                })();
+            </script>
         @endif
     </main>
 </x-menu-layout>

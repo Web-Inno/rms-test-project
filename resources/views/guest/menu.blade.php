@@ -45,20 +45,7 @@
                     </button>
                 </div>
 
-                <div class="w-full sm:w-48">
-                    <label for="menu-sort-select" class="sr-only">Sort menu items</label>
-                    <select
-                        id="menu-sort-select"
-                        data-server-sort="false"
-                        class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-                    >
-                        <option value="newest" selected>Newest First</option>
-                        <option value="oldest">Oldest First</option>
-                        <option value="price_asc">Price: Low to High</option>
-                        <option value="price_desc">Price: High to Low</option>
-                        <option value="name_asc">Name: A to Z</option>
-                    </select>
-                </div>
+                <x-sort-dropdown active-sort="newest" :server-sort="false" />
             </div>
         </section>
 
@@ -96,6 +83,6 @@
             @endif
         </section>
 
-        <x-cart-modal :table-name="$table->name" :table-token="$table->public_token" />
+        <x-cart-modal :table-name="$table->name" :table-token="$table->public_token" :has-active-session="$hasActiveSession ?? false" />
     </main>
 </x-menu-layout>

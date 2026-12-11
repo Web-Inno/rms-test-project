@@ -14,13 +14,21 @@
                 </svg>
             </button>
 
+            @php
+                $siteName = \App\Models\Setting::siteName();
+                $siteLogoUrl = \App\Models\Setting::siteLogoUrl();
+            @endphp
             <a href="{{ url('/') }}" class="flex min-w-0 items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 sm:gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm sm:h-9 sm:w-9">
-                    <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
-                    </svg>
-                </span>
-                <span class="truncate text-base font-bold tracking-tight text-stone-900 dark:text-white sm:text-lg">RestoMenu</span>
+                @if ($siteLogoUrl)
+                    <img src="{{ $siteLogoUrl }}" alt="{{ $siteName }} logo" class="h-8 w-8 shrink-0 rounded-xl border border-stone-200/70 bg-white object-cover shadow-sm sm:h-9 sm:w-9 dark:border-stone-700">
+                @else
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm sm:h-9 sm:w-9">
+                        <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
+                        </svg>
+                    </span>
+                @endif
+                <span class="truncate text-base font-bold tracking-tight text-stone-900 dark:text-white sm:text-lg">{{ $siteName }}</span>
             </a>
         </div>
 
@@ -40,6 +48,18 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
                 </svg>
             </button>
+
+            <a
+                href="{{ route('reservations.create') }}"
+                aria-label="Reserve Table"
+                title="Reserve Table"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500 dark:hover:bg-stone-700 md:w-auto md:px-3"
+            >
+                <svg class="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="hidden md:inline">Reserve</span>
+            </a>
 
             <a
                 href="{{ route('orders.lookup') }}"

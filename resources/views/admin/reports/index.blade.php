@@ -60,7 +60,7 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="admin-glass-card p-5">
             <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Total Revenue</p>
-            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">${{ number_format($summary['total_revenue'], 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">{{ number_format($summary['total_revenue'], 0) }} MMK</p>
             <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excludes cancelled orders</p>
         </div>
 
@@ -72,7 +72,7 @@
 
         <div class="admin-glass-card p-5">
             <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Average Order Value</p>
-            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">${{ number_format($summary['average_order_value'], 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">{{ number_format($summary['average_order_value'], 0) }} MMK</p>
             <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Per active order</p>
         </div>
 
@@ -97,7 +97,7 @@
                     </h2>
                     @if ($peakBucket && $peakBucket['revenue'] > 0)
                         <span class="inline-flex items-center gap-1 rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-semibold text-orange-600 dark:bg-orange-500/20 dark:text-orange-300">
-                            Peak: {{ $peakBucket['label'] }} (${{ number_format($peakBucket['revenue'], 2) }})
+                            Peak: {{ $peakBucket['label'] }} ({{ number_format($peakBucket['revenue'], 0) }} MMK)
                         </span>
                     @endif
                 </div>
@@ -114,7 +114,7 @@
                         data-chart-metric="revenue"
                         class="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
                     >
-                        Revenue ($)
+                        Revenue (MMK)
                     </button>
                     <button
                         type="button"
@@ -187,7 +187,7 @@
                                 <tr class="admin-table-row">
                                     <td class="px-5 py-3 font-medium text-stone-800 dark:text-stone-100">{{ $row['label'] }}</td>
                                     <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $row['orders_count'] }}</td>
-                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format($row['revenue'], 2) }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">{{ number_format($row['revenue'], 0) }} MMK</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -218,7 +218,7 @@
                                 <tr class="admin-table-row">
                                     <td class="px-5 py-3 font-medium text-stone-800 dark:text-stone-100">{{ $item['name'] }}</td>
                                     <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $item['quantity'] }}</td>
-                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format($item['revenue'], 2) }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">{{ number_format($item['revenue'], 0) }} MMK</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -257,7 +257,7 @@
                                         {{ ucfirst(str_replace('_', ' ', $order->status)) }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">${{ number_format((float) $order->subtotal, 2) }}</td>
+                                <td class="px-5 py-3 text-right font-semibold text-stone-900 dark:text-white">{{ number_format((float) $order->subtotal, 0) }} MMK</td>
                                 <td class="px-5 py-3 text-right text-stone-500 dark:text-stone-400">{{ $order->created_at?->format('Y-m-d H:i') }}</td>
                             </tr>
                         @endforeach
@@ -297,8 +297,9 @@
 
             function formatYAxis(val) {
                 if (activeMetric === 'revenue') {
-                    if (val >= 1000) return '$' + (val / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-                    return '$' + Math.round(val);
+                    if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+                    if (val >= 1000) return (val / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+                    return String(Math.round(val));
                 }
                 return String(Math.round(val));
             }
@@ -412,7 +413,7 @@
 
                         if (tooltip && tooltipLabel && tooltipRevenue && tooltipOrders) {
                             tooltipLabel.textContent = point.data.label;
-                            tooltipRevenue.textContent = '$' + Number(point.data.revenue || 0).toFixed(2);
+                            tooltipRevenue.textContent = Math.round(Number(point.data.revenue || 0)).toLocaleString('en-US') + ' MMK';
                             tooltipOrders.textContent = String(point.data.orders_count || 0);
 
                             const leftPct = (point.x / W) * 100;

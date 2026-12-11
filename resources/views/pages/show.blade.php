@@ -79,7 +79,7 @@
                     </h1>
 
                     <p class="mt-3 text-3xl font-bold text-orange-600 dark:text-orange-400">
-                        ${{ number_format((float) $menu->price, 2) }}
+                        {{ number_format((float) $menu->price, 0) }} MMK
                     </p>
 
                     <div class="mt-5 border-t border-stone-100 pt-5 dark:border-stone-800">
@@ -90,15 +90,41 @@
                     </div>
 
                     <div class="mt-auto flex flex-wrap items-center gap-3 pt-8">
-                        <button
-                            type="button"
-                            @disabled(!$isAvailable)
-                            class="inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 {{ $isAvailable ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500' }}"
-                            data-action="add-to-cart"
-                            data-menu-id="{{ $menu->id }}"
-                        >
-                            {{ $isAvailable ? 'Add to Cart' : 'Unavailable' }}
-                        </button>
+                        <div class="relative min-w-[160px]" data-cart-action-wrap data-menu-id="{{ $menu->id }}">
+                            <button
+                                type="button"
+                                @disabled(!$isAvailable)
+                                class="inline-flex w-full items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 {{ $isAvailable ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500' }}"
+                                data-action="add-to-cart"
+                                data-menu-id="{{ $menu->id }}"
+                            >
+                                {{ $isAvailable ? 'Add to Cart' : 'Unavailable' }}
+                            </button>
+
+                            <div
+                                class="hidden w-full items-center justify-between rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-stone-900 shadow-sm dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                                data-card-qty-control
+                                data-menu-id="{{ $menu->id }}"
+                            >
+                                <button
+                                    type="button"
+                                    data-cart-dec="{{ $menu->id }}"
+                                    aria-label="Decrease {{ $menu->name }} quantity"
+                                    class="inline-flex h-7 w-8 items-center justify-center rounded-lg text-base font-bold text-stone-700 transition hover:bg-stone-100 hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                                >
+                                    &minus;
+                                </button>
+                                <span data-card-qty-value class="min-w-[1.75rem] text-center text-sm font-bold tabular-nums">1</span>
+                                <button
+                                    type="button"
+                                    data-cart-inc="{{ $menu->id }}"
+                                    aria-label="Increase {{ $menu->name }} quantity"
+                                    class="inline-flex h-7 w-8 items-center justify-center rounded-lg text-base font-bold text-stone-700 transition hover:bg-stone-100 hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                                >
+                                    +
+                                </button>
+                            </div>
+                        </div>
 
                         <a
                             href="{{ route('home') }}"
