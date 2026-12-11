@@ -96,6 +96,7 @@
 
                 @php
                     $pendingOrdersCount = \App\Models\Order::where('status', 'pending')->count();
+                    $pendingReservationsCount = \App\Models\Reservation::where('status', \App\Models\Reservation::STATUS_PENDING_REVIEW)->count();
                     $navGroups = [
                         'Overview' => [
                             [
@@ -136,6 +137,13 @@
                                 'route' => 'admin.tables',
                                 'active' => 'admin.tables*',
                                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />',
+                            ],
+                            [
+                                'label' => 'Reservations',
+                                'route' => 'admin.reservations.index',
+                                'active' => 'admin.reservations*',
+                                'badge' => $pendingReservationsCount > 0 ? $pendingReservationsCount : null,
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />',
                             ],
                         ],
                         'System' => [

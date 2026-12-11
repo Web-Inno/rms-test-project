@@ -3,6 +3,8 @@
         ['label' => 'General & Identity', 'route' => 'admin.settings.general', 'active' => ['admin.settings', 'admin.settings.general']],
         ['label' => 'Payments & QR', 'route' => 'admin.settings.payments', 'active' => ['admin.settings.payments', 'admin.payment-qr']],
         ['label' => 'Store Operations', 'route' => 'admin.settings.operations', 'active' => ['admin.settings.operations']],
+        ['label' => 'Delivery', 'route' => 'admin.settings.delivery', 'active' => ['admin.settings.delivery*']],
+        ['label' => 'Reservations', 'route' => 'admin.settings.reservations', 'active' => ['admin.settings.reservations*']],
         ['label' => 'Festival Themes', 'route' => 'admin.settings.appearance', 'active' => ['admin.settings.appearance']],
         ['label' => 'Notifications', 'route' => 'admin.settings.notifications', 'active' => ['admin.settings.notifications']],
     ];

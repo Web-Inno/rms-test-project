@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Manage the MMQR code shown to customers at checkout')
 
 @section('content')
-    <div class="mx-auto max-w-4xl">
+    <div class="mx-auto w-full max-w-6xl">
         @include('admin.settings._nav')
 
         <div class="grid gap-6 md:grid-cols-2">
@@ -54,5 +54,51 @@
                 </form>
             </section>
         </div>
+
+        <section class="admin-glass-card mt-6 p-6">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Mobile Wallet Transfer Details (For Single-Phone Customers)</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Customers browsing on one phone cannot scan the QR code on their own screen. Provide your wallet phone number and account name so they can transfer directly.
+            </p>
+
+            <form method="POST" action="{{ route('admin.settings.payments.wallet.update') }}" class="mt-5 grid gap-5 sm:grid-cols-2">
+                @csrf
+                <div>
+                    <label for="payment_wallet_phone" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        Wallet Phone Number
+                    </label>
+                    <input
+                        id="payment_wallet_phone"
+                        name="payment_wallet_phone"
+                        type="text"
+                        maxlength="40"
+                        placeholder="e.g. 09-123456789"
+                        value="{{ old('payment_wallet_phone', $walletPhone) }}"
+                        class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                    >
+                </div>
+
+                <div>
+                    <label for="payment_wallet_account_name" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        Wallet Account Name
+                    </label>
+                    <input
+                        id="payment_wallet_account_name"
+                        name="payment_wallet_account_name"
+                        type="text"
+                        maxlength="120"
+                        placeholder="e.g. RestoMenu / Daw Mya Mya"
+                        value="{{ old('payment_wallet_account_name', $walletAccountName) }}"
+                        class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                    >
+                </div>
+
+                <div class="sm:col-span-2 flex justify-end">
+                    <button type="submit" class="admin-btn-primary px-5 py-2.5 text-sm">
+                        Save Wallet Details
+                    </button>
+                </div>
+            </form>
+        </section>
     </div>
 @endsection

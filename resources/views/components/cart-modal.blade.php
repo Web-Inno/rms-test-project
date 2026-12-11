@@ -7,8 +7,12 @@
 @php
     $paymentQrUrl = \App\Models\Setting::paymentQrUrl();
     $storeIsOpen = \App\Models\Setting::isStoreOpen();
+    $deliveryEnabled = \App\Models\Setting::isDeliveryEnabled();
     $deliveryFee = \App\Models\Setting::deliveryFee();
     $minDeliveryOrder = \App\Models\Setting::minDeliveryOrder();
+    $activeDeliveryAreas = \App\Models\DeliveryArea::active()->orderBy('name')->get(['id', 'name']);
+    $deliveryAvailable = $deliveryEnabled && $activeDeliveryAreas->isNotEmpty();
+    $defaultOrderType = $deliveryAvailable ? 'delivery' : 'pickup';
 @endphp
 
 {{-- Slide-Over Cart Drawer (from right, all screen sizes) --}}
@@ -32,6 +36,8 @@
         data-cart-container="drawer"
         data-has-active-session="{{ $hasActiveSession ? '1' : '0' }}"
         data-store-open="{{ $storeIsOpen ? '1' : '0' }}"
+        data-delivery-enabled="{{ $deliveryEnabled ? '1' : '0' }}"
+        data-has-delivery-areas="{{ $activeDeliveryAreas->isNotEmpty() ? '1' : '0' }}"
         data-delivery-fee="{{ number_format($deliveryFee, 2, '.', '') }}"
         data-min-delivery-order="{{ number_format($minDeliveryOrder, 2, '.', '') }}"
     >
@@ -128,7 +134,7 @@
                             Order Type
                         </label>
                         <div class="relative" data-cart-orange-select>
-                            <input id="cart-order-type" type="hidden" value="delivery" data-cart-order-type data-orange-select-input>
+                            <input id="cart-order-type" type="hidden" value="{{ $defaultOrderType }}" data-cart-order-type data-orange-select-input>
                             <button
                                 type="button"
                                 aria-labelledby="cart-order-type-label"
@@ -137,7 +143,7 @@
                                 data-orange-select-trigger
                                 class="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-800 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
                             >
-                                <span data-orange-select-label>Home Delivery</span>
+                                <span data-orange-select-label>{{ $deliveryAvailable ? 'Home Delivery' : 'Counter Pickup' }}</span>
                                 <svg class="h-4 w-4 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                 </svg>
@@ -147,27 +153,36 @@
                                 data-orange-select-menu
                                 class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
                             >
-                                <button
-                                    type="button"
-                                    role="option"
-                                    data-orange-select-option="delivery"
-                                    data-orange-select-text="Home Delivery"
-                                    class="flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition"
-                                >
-                                    <span>Home Delivery</span>
-                                </button>
+                                @if ($deliveryAvailable)
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        data-orange-select-option="delivery"
+                                        data-orange-select-text="Home Delivery"
+                                        class="flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition"
+                                    >
+                                        <span>Home Delivery</span>
+                                    </button>
+                                @endif
                                 <button
                                     type="button"
                                     role="option"
                                     data-orange-select-option="pickup"
                                     data-orange-select-text="Counter Pickup"
-                                    class="mt-0.5 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-200 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
+                                    class="{{ $deliveryAvailable ? 'mt-0.5 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-200 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' : 'flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition' }}"
                                 >
                                     <span>Counter Pickup</span>
                                 </button>
                             </div>
                         </div>
-                        @if ($minDeliveryOrder > 0)
+                        @unless ($deliveryAvailable)
+                            <p class="mt-1.5 rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" data-cart-delivery-unavailable-notice>
+                                {{ ! $deliveryEnabled
+                                    ? 'Home delivery is currently disabled. Counter pickup is available.'
+                                    : 'Home delivery is currently unavailable because no delivery areas are active. Counter pickup is available.' }}
+                            </p>
+                        @endunless
+                        @if ($deliveryAvailable && $minDeliveryOrder > 0)
                             <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400" data-cart-min-delivery-hint>
                                 Minimum order for delivery: {{ number_format($minDeliveryOrder, 0) }} MMK
                             </p>
@@ -200,42 +215,56 @@
                             >
                         </div>
                         <div class="space-y-2.5" data-cart-address-wrapper>
-                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <div>
-                                    <label for="cart-mm-region" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                        State / Region
-                                    </label>
-                                    <select
-                                        id="cart-mm-region"
-                                        data-cart-mm-region
-                                        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
+                            <div>
+                                <label id="cart-delivery-area-label" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                    Delivery Area <span class="text-red-500">*</span>
+                                </label>
+                                <div class="relative" data-cart-orange-select data-cart-delivery-area-select>
+                                    <input id="cart-delivery-area-id" type="hidden" value="" data-cart-delivery-area-id data-orange-select-input>
+                                    <button
+                                        type="button"
+                                        @disabled($activeDeliveryAreas->isEmpty())
+                                        aria-labelledby="cart-delivery-area-label"
+                                        aria-haspopup="listbox"
+                                        aria-expanded="false"
+                                        data-orange-select-trigger
+                                        class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-stone-800 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
                                     >
-                                        <option value="">Loading regions...</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label for="cart-mm-township" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                        Township
-                                    </label>
-                                    <select
-                                        id="cart-mm-township"
-                                        data-cart-mm-township
-                                        disabled
-                                        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:focus:border-orange-400"
+                                        <span class="truncate" data-orange-select-label>
+                                            {{ $activeDeliveryAreas->isEmpty() ? 'No active delivery areas' : 'Select delivery area' }}
+                                        </span>
+                                        <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                    <div
+                                        role="listbox"
+                                        data-orange-select-menu
+                                        class="absolute left-0 right-0 z-30 mt-1.5 hidden max-h-56 overflow-y-auto rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
                                     >
-                                        <option value="">Select region first</option>
-                                    </select>
+                                        @foreach ($activeDeliveryAreas as $idx => $area)
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                data-orange-select-option="{{ $area->id }}"
+                                                data-orange-select-text="{{ $area->name }}"
+                                                class="{{ $idx > 0 ? 'mt-0.5 ' : '' }}flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
+                                            >
+                                                <span class="truncate">{{ $area->name }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
                                 </div>
                             </div>
                             <div>
                                 <label for="cart-delivery-address" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                    Street / Building / Landmark <span class="text-red-500">*</span>
+                                    Street / Building / Directions <span class="text-red-500">*</span>
                                 </label>
                                 <textarea
                                     id="cart-delivery-address"
                                     rows="2"
                                     data-cart-delivery-address
-                                    placeholder="No., street, ward, building / landmark..."
+                                    placeholder="House no., street, apartment, building, landmark..."
                                     class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                                 ></textarea>
                             </div>
@@ -309,15 +338,26 @@
 
                 <div>
                     <label for="cart-order-notes" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                        Order Notes (Optional)
+                        Kitchen &amp; Order Instructions (Optional)
                     </label>
                     <input
                         id="cart-order-notes"
                         type="text"
                         data-cart-notes
-                        placeholder="No spicy, extra sauce, gate code..."
+                        placeholder="Allergies (peanuts, shellfish...), spice level, cutlery, gate code..."
                         class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                     >
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        @foreach (['Allergy Alert', 'Less Spicy', 'Extra Spicy', 'No MSG', 'Less Oil', 'No Cutlery'] as $quickNote)
+                            <button
+                                type="button"
+                                data-order-note-chip="{{ $quickNote }}"
+                                class="rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-orange-500/40 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
+                            >
+                                + {{ $quickNote }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
 
                 {{-- MMQR Scan Payment --}}
@@ -344,6 +384,8 @@
                         </p>
                     @endif
 
+                    <x-payment-wallet-box />
+
                     <div class="mt-3 space-y-2.5">
                         <div>
                             <label for="cart-payment-reference" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
@@ -352,10 +394,18 @@
                             <input
                                 id="cart-payment-reference"
                                 type="text"
+                                inputmode="numeric"
+                                minlength="6"
+                                maxlength="120"
+                                pattern="[0-9]{6,120}"
+                                autocomplete="off"
                                 data-cart-payment-reference
                                 placeholder="Last 6 digits or full transaction ID"
                                 class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                             >
+                            <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
+                                Numbers only (at least 6 digits).
+                            </p>
                         </div>
                         <div>
                             <label for="cart-payment-proof" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">

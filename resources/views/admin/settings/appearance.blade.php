@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Configure optional customer-facing festive themes and decorative effects')
 
 @section('content')
-    <div class="mx-auto max-w-4xl">
+    <div class="mx-auto w-full max-w-6xl">
         @include('admin.settings._nav')
 
         <div class="grid gap-6 lg:grid-cols-12">

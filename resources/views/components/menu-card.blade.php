@@ -94,25 +94,51 @@
             </p>
         @endif
 
-        <div class="mt-auto flex items-center gap-2 pt-4">
+        <div class="mt-auto grid grid-cols-2 gap-2 pt-4">
             <a
                 href="{{ route('menus.show', $menu) }}"
-                class="inline-flex flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                class="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                 aria-label="View details for {{ $menu->name }}"
             >
                 View Detail
             </a>
 
-            <button
-                type="button"
-                @disabled(!$canOrder)
-                class="inline-flex flex-1 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 {{ $canOrder ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500 dark:bg-stone-700 dark:text-stone-400' }}"
-                data-action="add-to-cart"
-                data-menu-id="{{ $menu->id }}"
-                aria-label="Add {{ $menu->name }} to cart"
-            >
-                {{ ! $isAvailable ? 'Unavailable' : ($isOutOfStock ? 'Out of stock' : 'Add to Cart') }}
-            </button>
+            <div class="relative min-w-0" data-cart-action-wrap data-menu-id="{{ $menu->id }}">
+                <button
+                    type="button"
+                    @disabled(!$canOrder)
+                    class="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-xl border border-transparent px-3 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 {{ $canOrder ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700' : 'cursor-not-allowed bg-stone-300 text-stone-500 dark:bg-stone-700 dark:text-stone-400' }}"
+                    data-action="add-to-cart"
+                    data-menu-id="{{ $menu->id }}"
+                    aria-label="Add {{ $menu->name }} to cart"
+                >
+                    {{ ! $isAvailable ? 'Unavailable' : ($isOutOfStock ? 'Out of stock' : 'Add to Cart') }}
+                </button>
+
+                <div
+                    class="hidden h-10 w-full items-center justify-between rounded-xl border border-stone-300 bg-white px-1.5 text-stone-900 shadow-sm dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                    data-card-qty-control
+                    data-menu-id="{{ $menu->id }}"
+                >
+                    <button
+                        type="button"
+                        data-cart-dec="{{ $menu->id }}"
+                        aria-label="Decrease {{ $menu->name }} quantity"
+                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-base font-bold text-stone-700 transition hover:bg-stone-100 hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                    >
+                        &minus;
+                    </button>
+                    <span data-card-qty-value class="min-w-[1.5rem] text-center text-sm font-bold tabular-nums">1</span>
+                    <button
+                        type="button"
+                        data-cart-inc="{{ $menu->id }}"
+                        aria-label="Increase {{ $menu->name }} quantity"
+                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-base font-bold text-stone-700 transition hover:bg-stone-100 hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400"
+                    >
+                        +
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </article>

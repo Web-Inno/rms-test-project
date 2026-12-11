@@ -95,20 +95,10 @@
                     </button>
                 </div>
 
-                <div class="w-full sm:w-48">
-                    <label for="menu-sort-select" class="sr-only">Sort menu items</label>
-                    <select
-                        id="menu-sort-select"
-                        data-server-sort="{{ $menus instanceof \Illuminate\Pagination\AbstractPaginator ? 'true' : 'false' }}"
-                        class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 shadow-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-                    >
-                        <option value="newest" @selected($activeSort === 'newest')>Newest First</option>
-                        <option value="oldest" @selected($activeSort === 'oldest')>Oldest First</option>
-                        <option value="price_asc" @selected($activeSort === 'price_asc')>Price: Low to High</option>
-                        <option value="price_desc" @selected($activeSort === 'price_desc')>Price: High to Low</option>
-                        <option value="name_asc" @selected($activeSort === 'name_asc')>Name: A to Z</option>
-                    </select>
-                </div>
+                <x-sort-dropdown
+                    :active-sort="$activeSort"
+                    :server-sort="$menus instanceof \Illuminate\Pagination\AbstractPaginator"
+                />
             </div>
         </section>
 

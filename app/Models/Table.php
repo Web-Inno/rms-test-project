@@ -7,9 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class Table extends Model
 {
-    protected $fillable = ['name', 'capacity', 'status'];
+    protected $fillable = ['name', 'capacity', 'status', 'is_active', 'is_reservable', 'deposit_amount'];
     protected $appends = ['menu_url', 'qr_url'];
     protected $hidden = ['qr_code_path'];
+
+    protected function casts(): array
+    {
+        return [
+            'capacity' => 'integer',
+            'is_active' => 'boolean',
+            'is_reservable' => 'boolean',
+            'deposit_amount' => 'decimal:2',
+        ];
+    }
 
     protected static function booted(): void
     {
@@ -46,5 +56,15 @@ class Table extends Model
     public function activeSession()
     {
         return $this->hasOne(TableSession::class)->where('status', 'active')->latestOfMany('id');
+    }
+
+    public function reservations()
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
+    public function blocks()
+    {
+        return $this->hasMany(TableBlock::class);
     }
 }

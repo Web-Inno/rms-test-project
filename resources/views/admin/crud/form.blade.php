@@ -57,8 +57,14 @@
                         @if ($record->customer_phone)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Phone:</span> {{ $record->customer_phone }}</p>
                         @endif
+                        @if ($record->delivery_area_name)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Area:</span> {{ $record->delivery_area_name }}</p>
+                        @endif
                         @if ($record->delivery_address)
                             <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Address:</span> {{ $record->delivery_address }}</p>
+                        @endif
+                        @if ((float) ($record->delivery_fee ?? 0) > 0)
+                            <p><span class="font-semibold text-slate-900 dark:text-white">Delivery Fee Applied:</span> {{ number_format((float) $record->delivery_fee, 0) }} MMK</p>
                         @endif
                         <p><span class="font-semibold text-slate-900 dark:text-white">Payment Method:</span> {{ strtoupper($record->payment_method ?? 'mmqr') }}</p>
                         <p><span class="font-semibold text-slate-900 dark:text-white">Transaction Ref:</span> {{ $record->payment_reference ?: '—' }}</p>
@@ -146,9 +152,16 @@
                     </div>
                     <ul class="mt-3 divide-y divide-slate-200/60 text-sm text-slate-700 dark:divide-slate-700/60 dark:text-slate-300">
                         @foreach ($record->items as $item)
-                            <li class="flex justify-between gap-3 py-2">
-                                <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
-                                <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
+                            <li class="py-2">
+                                <div class="flex justify-between gap-3">
+                                    <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
+                                    <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
+                                </div>
+                                @if ($item->notes)
+                                    <p class="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                        Kitchen instruction: {{ $item->notes }}
+                                    </p>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -290,6 +303,18 @@
                                         </p>
                                     </div>
                                 </div>
+                            @elseif ($field['type'] === 'checkbox')
+                                <label class="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-stone-200/80 bg-white/60 px-3.5 py-2.5 text-sm font-medium text-stone-800 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100">
+                                    <input
+                                        id="{{ $name }}"
+                                        name="{{ $name }}"
+                                        type="checkbox"
+                                        value="1"
+                                        @checked((bool) old($name, $record ? $record->{$name} : ($field['default'] ?? false)))
+                                        class="h-4 w-4 rounded border-stone-300 text-orange-600 focus:ring-orange-500"
+                                    >
+                                    <span>{{ $field['label'] }}</span>
+                                </label>
                             @elseif ($field['type'] === 'select')
                                 <select id="{{ $name }}" name="{{ $name }}" class="{{ $inputClasses }}">
                                     @if ($field['nullable'] ?? false)
@@ -314,6 +339,15 @@
                 @endforeach
             </div>
 
+            @if ($errors->has('is_reservable'))
+                <div class="mt-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-xs text-amber-900 dark:border-amber-600/40 dark:bg-amber-950/50 dark:text-amber-200">
+                    <label class="inline-flex cursor-pointer items-center gap-2 font-semibold">
+                        <input type="checkbox" name="force_confirm" value="1" class="h-4 w-4 rounded border-amber-400 text-orange-600 focus:ring-orange-500">
+                        <span>Confirm anyway (existing confirmed reservations will remain valid)</span>
+                    </label>
+                </div>
+            @endif
+
             <div class="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-stone-200/70 pt-5 dark:border-stone-700/60">
                 <a href="{{ route("admin.{$resource}") }}" class="rounded-xl border border-stone-200/80 bg-white/75 px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-white dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:hover:bg-stone-800">Cancel</a>
                 <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">
@@ -322,6 +356,72 @@
             </div>
         </form>
     </div>
+
+    @if ($resource === 'tables' && $record)
+        <div id="table-blocks" class="admin-glass-card mx-auto mt-6 max-w-4xl p-6 sm:p-8 space-y-5">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Table Blocks (Maintenance &amp; Private Events)</h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Block Table {{ $record->name }} for a specific date/time range. Blocked tables are excluded from customer reservation availability during that period.
+                </p>
+            </div>
+
+            @if ($errors->has('starts_at'))
+                <div role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-600/40 dark:bg-amber-950/50 dark:text-amber-200">
+                    {{ $errors->first('starts_at') }}
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.tables.blocks.store', $record->id) }}" class="grid gap-4 sm:grid-cols-3">
+                @csrf
+                <div>
+                    <label for="block_starts_at" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Start Date &amp; Time</label>
+                    <input id="block_starts_at" name="starts_at" type="datetime-local" value="{{ old('starts_at') }}" required class="{{ $inputClasses }}">
+                </div>
+                <div>
+                    <label for="block_ends_at" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">End Date &amp; Time</label>
+                    <input id="block_ends_at" name="ends_at" type="datetime-local" value="{{ old('ends_at') }}" required class="{{ $inputClasses }}">
+                </div>
+                <div>
+                    <label for="block_reason" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Reason (Optional)</label>
+                    <input id="block_reason" name="reason" type="text" maxlength="255" value="{{ old('reason') }}" placeholder="Maintenance, VIP event..." class="{{ $inputClasses }}">
+                </div>
+                @if ($errors->has('starts_at'))
+                    <div class="sm:col-span-3">
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                            <input type="checkbox" name="force_confirm" value="1" class="h-4 w-4 rounded border-amber-400 text-orange-600">
+                            <span>Force block anyway (keep overlapping confirmed reservations valid)</span>
+                        </label>
+                    </div>
+                @endif
+                <div class="sm:col-span-3 flex justify-end">
+                    <button type="submit" class="admin-btn-primary px-4 py-2 text-sm">Add Block</button>
+                </div>
+            </form>
+
+            <div class="space-y-2">
+                @forelse ($record->blocks ?? [] as $block)
+                    <div class="admin-glass-subcard flex flex-wrap items-center justify-between gap-3 p-3 text-xs">
+                        <div>
+                            <p class="font-semibold text-slate-900 dark:text-white">
+                                {{ $block->starts_at->format('M j, Y g:i A') }} &ndash; {{ $block->ends_at->format('M j, Y g:i A') }}
+                            </p>
+                            @if ($block->reason)
+                                <p class="text-slate-500 dark:text-slate-400">{{ $block->reason }}</p>
+                            @endif
+                        </div>
+                        <form method="POST" action="{{ route('admin.tables.blocks.destroy', [$record->id, $block->id]) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="admin-btn-danger px-3 py-1 text-xs">Remove</button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-500 dark:text-slate-400">No active or scheduled blocks for this table.</p>
+                @endforelse
+            </div>
+        </div>
+    @endif
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {

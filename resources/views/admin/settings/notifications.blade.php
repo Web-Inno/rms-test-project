@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Configure restaurant notification defaults and your personal sound preferences')
 
 @section('content')
-    <div class="mx-auto max-w-4xl space-y-6">
+    <div class="mx-auto w-full max-w-6xl space-y-6">
         @include('admin.settings._nav')
 
         <section class="admin-glass-card p-6">

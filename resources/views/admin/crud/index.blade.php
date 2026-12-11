@@ -99,6 +99,12 @@
         <p role="alert" class="mb-4 rounded-xl border border-red-200/80 bg-red-50/80 p-3 text-sm text-red-800 backdrop-blur dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300">{{ session('error') }}</p>
     @endif
 
+    @if ($errors->any())
+        <div role="alert" class="mb-4 rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 text-sm text-amber-900 backdrop-blur dark:border-amber-900/50 dark:bg-amber-950/50 dark:text-amber-200">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
     @if ($records->isEmpty())
         <div class="admin-glass-card p-8 text-center">
             <p class="text-slate-600 dark:text-slate-300">No {{ strtolower($title) }} records yet.</p>
@@ -136,13 +142,25 @@
                                             @endphp
                                             <div class="space-y-0.5 text-xs">
                                                 @forelse ($shownItems as $orderItem)
-                                                    <p class="text-slate-700 dark:text-slate-200">
-                                                        <span class="font-semibold">{{ $orderItem->quantity }}&times;</span>
-                                                        {{ $orderItem->menu?->name ?? 'Menu item' }}
-                                                    </p>
+                                                    <div>
+                                                        <p class="text-slate-700 dark:text-slate-200">
+                                                            <span class="font-semibold">{{ $orderItem->quantity }}&times;</span>
+                                                            {{ $orderItem->menu?->name ?? 'Menu item' }}
+                                                        </p>
+                                                        @if ($orderItem->notes)
+                                                            <p class="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                                                Note: {{ $orderItem->notes }}
+                                                            </p>
+                                                        @endif
+                                                    </div>
                                                 @empty
                                                     <span class="text-slate-400">—</span>
                                                 @endforelse
+                                                @if ($record->notes)
+                                                    <p class="text-[11px] italic text-stone-500 dark:text-stone-400" title="{{ $record->notes }}">
+                                                        Order note: {{ \Illuminate\Support\Str::limit($record->notes, 60) }}
+                                                    </p>
+                                                @endif
                                                 @if ($extraCount > 0)
                                                     <p class="text-[11px] font-medium text-orange-600 dark:text-orange-400">+{{ $extraCount }} more</p>
                                                 @endif
@@ -152,6 +170,9 @@
                                                 @if ($record->order_type === 'delivery')
                                                     <span class="inline-flex rounded-full bg-purple-50 px-2 py-0.5 font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">Delivery</span>
                                                     <p class="font-medium text-slate-800 dark:text-slate-100">{{ $record->customer_name ?? 'Guest' }} @if($record->customer_phone)· {{ $record->customer_phone }}@endif</p>
+                                                    @if ($record->delivery_area_name)
+                                                        <p class="text-[11px] font-semibold text-orange-700 dark:text-orange-300">{{ $record->delivery_area_name }}</p>
+                                                    @endif
                                                     @if ($record->delivery_address)
                                                         <p class="max-w-[200px] truncate text-slate-500 dark:text-slate-400" title="{{ $record->delivery_address }}">{{ $record->delivery_address }}</p>
                                                     @endif
@@ -332,6 +353,52 @@
                                                         </form>
                                                     </div>
                                                 @endif
+                                            </div>
+                                        @elseif ($resource === 'tables' && $key === 'reservation')
+                                            @php
+                                                $upcomingRes = $record->reservations ?? collect();
+                                                $upcomingBlocks = $record->blocks ?? collect();
+                                                $nextRes = $upcomingRes->first();
+                                            @endphp
+                                            <div class="space-y-1.5 text-xs">
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $record->is_active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400' }}">
+                                                        {{ $record->is_active ? 'Active' : 'Inactive' }}
+                                                    </span>
+                                                    <form method="POST" action="{{ route('admin.tables.reservable', $record->id) }}" class="inline-flex items-center gap-1">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        @if ($errors->has('is_reservable') && $upcomingRes->whereIn('status', [\App\Models\Reservation::STATUS_CONFIRMED, \App\Models\Reservation::STATUS_SEATED])->isNotEmpty())
+                                                            <input type="hidden" name="force_confirm" value="1">
+                                                        @endif
+                                                        <button
+                                                            type="submit"
+                                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold transition {{ $record->is_reservable ? 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300' : 'bg-stone-200 text-stone-600 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-400' }}"
+                                                            title="Click to toggle reservable"
+                                                        >
+                                                            {{ $record->is_reservable ? 'Reservable' : 'Not Reservable' }}
+                                                        </button>
+                                                    </form>
+                                                </div>
+
+                                                @if ($upcomingRes->isNotEmpty())
+                                                    <p class="text-[11px] font-medium text-stone-700 dark:text-stone-200">
+                                                        {{ $upcomingRes->count() }} upcoming · Next: {{ $nextRes->booking_reference }} ({{ $nextRes->start_time->format('M j, g:i A') }})
+                                                    </p>
+                                                @else
+                                                    <p class="text-[11px] text-stone-500 dark:text-stone-400">No upcoming bookings</p>
+                                                @endif
+
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    @if ($upcomingBlocks->isNotEmpty())
+                                                        <span class="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                                                            {{ $upcomingBlocks->count() }} block(s)
+                                                        </span>
+                                                    @endif
+                                                    <a href="{{ route('admin.tables.edit', $record->id) }}#table-blocks" class="text-[11px] font-semibold text-orange-600 hover:underline dark:text-orange-400">
+                                                        Manage Blocks
+                                                    </a>
+                                                </div>
                                             </div>
                                         @elseif ($resource === 'orders' && $key === 'status')
                                             <div class="flex flex-wrap items-center gap-2">

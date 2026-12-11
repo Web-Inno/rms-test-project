@@ -50,6 +50,18 @@
             </button>
 
             <a
+                href="{{ route('reservations.create') }}"
+                aria-label="Reserve Table"
+                title="Reserve Table"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500 dark:hover:bg-stone-700 md:w-auto md:px-3"
+            >
+                <svg class="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="hidden md:inline">Reserve</span>
+            </a>
+
+            <a
                 href="{{ route('orders.lookup') }}"
                 aria-label="Track Order"
                 title="Track Order"

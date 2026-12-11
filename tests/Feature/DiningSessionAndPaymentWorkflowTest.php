@@ -113,7 +113,7 @@ class DiningSessionAndPaymentWorkflowTest extends TestCase
             'customer_name' => 'Kyaw Kyaw',
             'customer_phone' => '09111222333',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'MMQR-778899',
+            'payment_reference' => '778899',
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertCreated();
 

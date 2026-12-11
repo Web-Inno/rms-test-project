@@ -9,6 +9,8 @@ class Order extends Model
     protected $fillable = [
         'table_id',
         'table_session_id',
+        'delivery_area_id',
+        'delivery_area_name',
         'order_type',
         'customer_name',
         'customer_phone',
@@ -50,6 +52,11 @@ class Order extends Model
     public function session()
     {
         return $this->belongsTo(TableSession::class, 'table_session_id');
+    }
+
+    public function deliveryArea()
+    {
+        return $this->belongsTo(DeliveryArea::class, 'delivery_area_id');
     }
 
     public function paymentReviewer()

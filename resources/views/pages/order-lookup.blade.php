@@ -107,5 +107,16 @@
                 </div>
             </section>
         @endif
+        @if ($order)
+            <script>
+                (() => {
+                    const refresh = () => window.location.reload();
+                    if (window.Echo) {
+                        window.Echo.channel(@json('order.'.$order->order_number)).listen('.order.updated', refresh);
+                        window.Echo.connector?.pusher?.connection?.bind('connected', refresh);
+                    }
+                })();
+            </script>
+        @endif
     </main>
 </x-menu-layout>

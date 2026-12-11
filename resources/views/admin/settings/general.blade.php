@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Public-facing restaurant name, logo, and contact information')
 
 @section('content')
-    <div class="mx-auto max-w-4xl">
+    <div class="mx-auto w-full max-w-6xl">
         @include('admin.settings._nav')
 
         <section class="admin-glass-card p-6">
@@ -102,6 +102,24 @@
                         value="{{ old('contact_address', $contactAddress) }}"
                         class="w-full rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-orange-500 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100"
                     >
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="flex items-start gap-3 rounded-xl border border-stone-200/80 bg-white/60 p-3.5 dark:border-stone-700/80 dark:bg-stone-800/50">
+                        <input
+                            type="checkbox"
+                            name="auth_otp_enabled"
+                            value="1"
+                            @checked(old('auth_otp_enabled', $loginOtpEnabled))
+                            class="mt-0.5 h-4 w-4 rounded border-stone-300 text-orange-600 focus:ring-orange-500"
+                        >
+                        <span>
+                            <span class="block text-sm font-semibold text-stone-800 dark:text-stone-100">Require Email OTP on Staff &amp; Admin Login (2FA)</span>
+                            <span class="mt-0.5 block text-xs text-stone-500 dark:text-stone-400">
+                                Sends a 6-digit one-time verification code to the user's email after password sign-in.
+                            </span>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="sm:col-span-2 flex justify-end">

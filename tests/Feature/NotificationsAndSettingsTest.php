@@ -46,7 +46,7 @@ class NotificationsAndSettingsTest extends TestCase
             'table_token' => $table->public_token,
             'order_type' => 'dine_in',
             'payment_method' => 'mmqr',
-            'payment_reference' => 'TXN-NOTIF-1',
+            'payment_reference' => '900001',
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ])->assertCreated();
 
