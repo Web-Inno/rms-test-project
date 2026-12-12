@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kitchen UI</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         body{
             background: #554023;  /* fallback for old browsers */
@@ -32,32 +33,35 @@
     </style>
 </head>
 <body>
-    <!-- title -->
-    <h1 class="text-white text-3xl text-center font-bold my-10">KITCHEN ROOM</h1>
 
-    <!-- small nav bar -->
-     <nav class="grid grid-cols-1 sm:grid-cols-2 m-auto gap-3">
-        <div class="flex items-center bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-4xl m-auto w-70 md:w-80 lg:w-100 border border-amber-600 sm:mr-0">
-            <h3 class="text-[#ee7642] text-2xl font-extrabold font-sans cursor-pointer" onclick="document.location='#'">RestoMenu</h3>
+     <nav class="flex justify-center items-center mt-5">
+        <div class="flex items-center gap-4 bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-4xl w-70 md:w-80 lg:w-100 border border-amber-600">
+            <a href="{{ route('admin.home') }}">
+                <h3 class="text-[white] text-2xl font-extrabold font-sans cursor-pointer" >RestoMenu</h3>
+            </a>
 
-            <svg class="w-10 h-9 text-[#ee7642]  cursor-pointer ml-5 hover:bg-[#222] active:bg-[#111] rounded-4xl p-0.5 ml-auto" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" onclick="document.location='#'">
-                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5.365V3m0 2.365a5.338 5.338 0 0 1 5.133 5.368v1.8c0 2.386 1.867 2.982 1.867 4.175 0 .593 0 1.292-.538 1.292H5.538C5 18 5 17.301 5 16.708c0-1.193 1.867-1.789 1.867-4.175v-1.8A5.338 5.338 0 0 1 12 5.365ZM8.733 18c.094.852.306 1.54.944 2.112a3.48 3.48 0 0 0 4.646 0c.638-.572 1.236-1.26 1.33-2.112h-6.92Z"/>
-            </svg>
+            <div class="ml-auto flex items-center gap-2">
+                <button type="button" id="kitchen-sound-toggle"
+                    data-fetch-url="{{ route('admin.notifications.index') }}"
+                    aria-label="Mute sound alerts" aria-pressed="true" title="Sound on"
+                    class="relative inline-flex h-9 w-9 items-center justify-center rounded-4xl text-[#ee7642] transition hover:bg-[#222] active:bg-[#111] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <svg id="kitchen-sound-on-icon" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0h6z" />
+                    </svg>
+                    <svg id="kitchen-sound-off-icon" class="hidden h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0h6z" />
+                        <path stroke-linecap="round" d="M3 3l18 18" />
+                    </svg>
+                </button>
 
-            <button onclick="toggleFullScreen()" class="hover:bg-[#222] active:bg-[#111] rounded-4xl p-0.5">
-                <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-8 text-[#ee7642]">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                </svg>
-            </button>
+                <button onclick="toggleFullScreen()" class="shrink-0 hover:bg-[#222] active:bg-[#111] rounded-4xl p-0.5">
+                    <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-8 text-[#ee7642]">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                    </svg>
+                </button>
+            </div>
 
         </div>
-
-        
-        <select class="bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-3 py-3.5 rounded-4xl m-auto border border-amber-600 text-[#ee7642] font-semibold w-70 sm:w-none sm:ml-0">
-            <option value="#">Home Delivery</option>
-            <option value="#">Counter Pickup</option>
-        </select>
-        
      </nav>
 
     <!-- javascript for full screen mode inside small nav bar -->
@@ -75,124 +79,246 @@
         }
      </script>
 
-    
-    <section class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        <!-- order 1 -->
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 1</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">5 Minutes</span>
+
+    <section id="kitchen-orders" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" aria-live="polite">
+        @php
+            $typeLabels = ['dine_in' => 'Dine-in', 'delivery' => 'Home Delivery', 'pickup' => 'Counter Pickup'];
+        @endphp
+
+        @forelse ($orders as $order)
+            @php
+                $headline = $order->table?->name
+                    ?? $order->customer_name
+                    ?? $order->order_number;
+                $minutes = (int) $order->created_at?->diffInMinutes(now());
+            @endphp
+
+            <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
+                <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
+                    <h2 class="text-white font-sans font-bold">{{ $headline }}</h2>
+                    <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">{{ $minutes }} Minutes</span>
+                </div>
+
+                <div class="text-white px-5 py-5">
+                    @foreach ($order->items as $item)
+                        <p>{{ $loop->iteration }}. {{ $item->quantity }}&times; {{ $item->menu?->name ?? 'Removed item' }}</p>
+                        @if (filled($item->notes))
+                            <p class="pl-3 text-xs text-amber-200">&mdash; {{ $item->notes }}</p>
+                        @endif
+                    @endforeach
+                </div>
+
+                <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
+                    {{ $typeLabels[$order->order_type] ?? ucfirst(str_replace('_', ' ', (string) $order->order_type)) }}
+                </div>
             </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Classic Burger</p>
-                <p>2. Fried Spicy Chicken</p>
-                <p>3. Fried Potato</p>
+        @empty
+            <div class="col-span-full py-16 text-center text-white/70">
+                No orders waiting in the kitchen right now.
             </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Home Delivery
-            </div>
-        </div>
-
-        <!-- order 2 -->
-
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 justify-center rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 2</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">10 Minutes</span>
-            </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Classic Burger</p>
-                <p>2. Caesar Salad</p>
-                <p>3. Fried Rice</p>
-            </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Home Delivery
-            </div>
-        </div>
-
-        <!-- order 3 -->
-
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 justify-center rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 3</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">11 Minutes</span>
-            </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Black Burger</p>
-                <p>2. Spicy Hotdog</p>
-                <p>3. Fried Potato</p>
-            </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Counter Pickup
-            </div>
-        </div>
-
-
-        <!-- order 4 -->
-
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 justify-center rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 4</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">12 Minutes</span>
-            </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Coke</p>
-                <p>2. Spicy Noodle</p>
-                <p>3. Spicy Chicken</p>
-            </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Counter Pickup
-            </div>
-        </div>
-
-
-        <!-- order 5 -->
-
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 justify-center rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 5</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">12 Minutes</span>
-            </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Sprite</p>
-                <p>2. Spicy Noodle</p>
-                <p>3. Spicy Chicken</p>
-            </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Home Delivery
-            </div>
-        </div>
-
-        <!-- order 6 -->
-
-        <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 justify-center rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-            <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                <h2 class="text-white font-sans font-bold">Table 6</h2>
-                <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">14 Minutes</span>
-            </div>
-
-            <div class="text-white px-5 py-5">
-                <p>1. Classic Burger</p>
-                <p>2. Spicy Potato</p>
-                <p>3. Spicy Chicken</p>
-            </div>
-
-            <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
-                Counter Pickup
-            </div>
-        </div>
-
+        @endforelse
     </section>
-    
+
+    <!-- Live board: re-render on order broadcasts, with a periodic fallback. -->
+    <script>
+        (() => {
+            const board = document.getElementById('kitchen-orders');
+            if (!board) return;
+
+            let refreshTimer = null;
+            let inFlight = false;
+
+            async function refreshBoard() {
+                if (inFlight) return;
+                inFlight = true;
+
+                try {
+                    const response = await fetch(window.location.href, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                        cache: 'no-store',
+                    });
+                    if (!response.ok) return;
+
+                    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const fresh = doc.getElementById('kitchen-orders');
+                    if (fresh) {
+                        board.replaceChildren(...fresh.childNodes);
+                    }
+                } catch (error) {
+                    // A failed refresh is non-fatal; the next broadcast or poll retries.
+                } finally {
+                    inFlight = false;
+                }
+            }
+
+            function scheduleRefresh() {
+                window.clearTimeout(refreshTimer);
+                refreshTimer = window.setTimeout(refreshBoard, 250);
+            }
+
+            function handleOrderEvent(payload) {
+                scheduleRefresh();
+                document.dispatchEvent(new CustomEvent('kitchen:orders:changed', { detail: payload }));
+            }
+
+            let pollTimer = null;
+
+            function startPolling(intervalMs) {
+                if (pollTimer) window.clearInterval(pollTimer);
+                pollTimer = window.setInterval(refreshBoard, intervalMs);
+            }
+
+            // app.js is a deferred module, so Echo may not exist until DOMContentLoaded.
+            function connectRealtime() {
+                if (!window.Echo) {
+                    startPolling(10000);
+                    return;
+                }
+
+                window.Echo.private('admin.orders')
+                    .listen('.order.created', handleOrderEvent)
+                    .listen('.order.updated', handleOrderEvent);
+
+                const connection = window.Echo.connector?.pusher?.connection;
+                if (connection) {
+                    connection.bind('connected', () => {
+                        startPolling(60000);
+                        refreshBoard();
+                        document.dispatchEvent(new CustomEvent('kitchen:orders:changed', { detail: { action: 'reconnected' } }));
+                    });
+                    connection.bind('unavailable', () => startPolling(10000));
+                    connection.bind('disconnected', () => startPolling(10000));
+                }
+
+                startPolling(60000);
+            }
+
+            // Polling is the safety net; the interval loosens once realtime connects.
+            startPolling(10000);
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', connectRealtime);
+            } else {
+                connectRealtime();
+            }
+        })();
+    </script>
+
+    <!-- Kitchen sound alert toggle. -->
+    <script>
+        (() => {
+            const toggle = document.getElementById('kitchen-sound-toggle');
+            if (!toggle) return;
+
+            const onIcon = document.getElementById('kitchen-sound-on-icon');
+            const offIcon = document.getElementById('kitchen-sound-off-icon');
+            const fetchUrl = toggle.dataset.fetchUrl;
+            const STORAGE_KEY = 'kitchenSoundEnabled';
+
+            const seenIds = new Set();
+            let sound = { sound_url: '', volume: 80 };
+            let soundEnabled = true;
+            let hasLoadedOnce = false;
+
+            try {
+                const stored = window.localStorage.getItem(STORAGE_KEY);
+                if (stored !== null) soundEnabled = stored === '1';
+            } catch (error) {}
+
+            const updateIcon = () => {
+                onIcon?.classList.toggle('hidden', !soundEnabled);
+                offIcon?.classList.toggle('hidden', soundEnabled);
+                toggle.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+                toggle.setAttribute('aria-label', soundEnabled ? 'Mute sound alerts' : 'Unmute sound alerts');
+                toggle.title = soundEnabled ? 'Sound on' : 'Sound off';
+            };
+
+            const playAlertSound = async () => {
+                if (!soundEnabled) return;
+
+                if (sound.sound_url) {
+                    try {
+                        const audio = new Audio(sound.sound_url);
+                        audio.volume = Math.max(0, Math.min(1, Number(sound.volume ?? 80) / 100));
+                        await audio.play();
+                        return;
+                    } catch (error) {
+                        // Fall through to the generated beep below.
+                    }
+                }
+
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+
+                    const ctx = new Ctx();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.value = 880;
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                    osc.connect(gain).connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.36);
+                    osc.onended = () => ctx.close().catch(() => {});
+                } catch (error) {}
+            };
+
+            const checkForNewAlerts = async () => {
+                try {
+                    const response = await fetch(fetchUrl, {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store',
+                    });
+                    if (!response.ok) return;
+
+                    const data = await response.json();
+                    if (data.sound) sound = data.sound;
+
+                    const items = Array.isArray(data.items) ? data.items : [];
+                    const newUnread = items.find((item) => item.id && !item.is_read && !seenIds.has(Number(item.id)));
+                    items.forEach((item) => {
+                        if (item.id) seenIds.add(Number(item.id));
+                    });
+
+                    if (hasLoadedOnce && newUnread && newUnread.play_sound !== false) {
+                        playAlertSound();
+                    }
+                    hasLoadedOnce = true;
+                } catch (error) {
+                    // Ignore transient errors; the next poll retries.
+                }
+            };
+
+            toggle.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, soundEnabled ? '1' : '0');
+                } catch (error) {}
+
+                updateIcon();
+
+                // Unlock/confirm audio on the user gesture.
+                if (soundEnabled) playAlertSound();
+            });
+
+            updateIcon();
+
+            document.addEventListener('kitchen:orders:changed', checkForNewAlerts);
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', checkForNewAlerts);
+            } else {
+                checkForNewAlerts();
+            }
+
+            // Fallback if a socket event is missed.
+            window.setInterval(checkForNewAlerts, 30000);
+        })();
+    </script>
+
 </body>
 </html>

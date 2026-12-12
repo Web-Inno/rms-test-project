@@ -818,7 +818,17 @@
 
             loadPersistedNotifications();
 
-            if (window.Echo) {
+            // app.js is a deferred module, so Echo may not exist until DOMContentLoaded.
+            const broadcastOrderChange = (payload) => {
+                document.dispatchEvent(new CustomEvent('admin:orders:changed', { detail: payload }));
+            };
+
+            const connectAdminRealtime = () => {
+                if (!window.Echo) {
+                    setWsStatus('WS Not Configured', 'neutral');
+                    return;
+                }
+
                 const pusherConn = window.Echo.connector?.pusher?.connection;
                 let hasConnectedOnce = false;
                 if (pusherConn) {
@@ -826,6 +836,7 @@
                         setWsStatus('Live', 'live');
                         if (hasConnectedOnce) {
                             loadPersistedNotifications();
+                            broadcastOrderChange({ action: 'reconnected' });
                         }
                         hasConnectedOnce = true;
                     });
@@ -835,9 +846,18 @@
                 }
 
                 window.Echo.private('admin.orders')
-                    .listen('.order.created', handleIncomingOrderBroadcast);
+                    .listen('.order.created', handleIncomingOrderBroadcast)
+                    .listen('.order.created', broadcastOrderChange)
+                    .listen('.order.updated', (payload) => {
+                        loadPersistedNotifications();
+                        broadcastOrderChange(payload);
+                    });
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', connectAdminRealtime);
             } else {
-                setWsStatus('WS Not Configured', 'neutral');
+                connectAdminRealtime();
             }
         })();
     </script>

@@ -89,6 +89,20 @@ class OrderController extends Controller
     }
 
     /**
+     * Display the live kitchen board of paid orders awaiting preparation.
+     */
+    public function kitchenDisplay(): View
+    {
+        $orders = Order::with(['table', 'items.menu'])
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->where('payment_status', 'verified')
+            ->oldest('created_at')
+            ->get();
+
+        return view('kitchen.kitchen', compact('orders'));
+    }
+
+    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)

@@ -7,6 +7,9 @@
 /storage/pail
 /vendor
 .env
+
+# Local architecture notes (not committed)
+/docs/realtime-websocket-architecture.html
 .env.backup
 .env.production
 .phpactor.json

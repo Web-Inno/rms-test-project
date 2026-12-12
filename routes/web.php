@@ -178,6 +178,8 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 
+        Route::get('/kitchen-display', [OrderController::class, 'kitchenDisplay'])->name('kitchen-display');
+
     });
 
 require __DIR__.'/auth.php';

@@ -105,6 +105,7 @@
         </div>
     @endif
 
+    <div @if ($resource === 'orders') id="admin-orders-live" @endif>
     @if ($records->isEmpty())
         <div class="admin-glass-card p-8 text-center">
             <p class="text-slate-600 dark:text-slate-300">No {{ strtolower($title) }} records yet.</p>
@@ -499,6 +500,7 @@
         </div>
         <div class="mt-4">{{ $records->links() }}</div>
     @endif
+    </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -544,6 +546,54 @@
             });
         });
     </script>
+
+    @if ($resource === 'orders')
+        <script>
+            (() => {
+                const liveOrders = document.getElementById('admin-orders-live');
+                if (!liveOrders) return;
+
+                let refreshTimer = null;
+                let inFlight = false;
+
+                const isEditing = () => {
+                    const el = document.activeElement;
+                    return el && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
+                };
+
+                async function refreshOrders() {
+                    if (inFlight || document.hidden || isEditing()) return;
+                    inFlight = true;
+
+                    try {
+                        const response = await fetch(window.location.href, {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                            cache: 'no-store',
+                        });
+                        if (!response.ok) return;
+
+                        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                        const fresh = doc.getElementById('admin-orders-live');
+                        if (fresh) {
+                            liveOrders.replaceChildren(...fresh.childNodes);
+                        }
+                    } catch (error) {
+                        // A failed refresh is non-fatal; the next event or poll retries.
+                    } finally {
+                        inFlight = false;
+                    }
+                }
+
+                document.addEventListener('admin:orders:changed', () => {
+                    window.clearTimeout(refreshTimer);
+                    refreshTimer = window.setTimeout(refreshOrders, 400);
+                });
+
+                // Safety net if the WebSocket is unavailable; pauses while you type or use a control.
+                window.setInterval(refreshOrders, 20000);
+            })();
+        </script>
+    @endif
 
     @if ($resource === 'tables')
         <div
