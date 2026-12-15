@@ -8,34 +8,42 @@
     <style>
         body{
             background: #554023;  /* fallback for old browsers */
-            background: -webkit-linear-gradient(to right, #ee7642, #554023);  /* Chrome 10-25, Safari 5.1-6 */
-            background: linear-gradient(to right, #a04834, #3a2c18); /* W3C, IE 10+/ Edge, Firefox 16+, Chrome 26+, Opera 12+, Safari 7+ */
+            background: -webkit-linear-gradient(to right, #8b2012, #a76508);  /* Chrome 10-25, Safari 5.1-6 */
+            background: linear-gradient(to right, #a3200f, #a76508); /* W3C, IE 10+/ Edge, Firefox 16+, Chrome 26+, Opera 12+, Safari 7+ */
 
         }
 
-        select, ::picker(select) {
-            appearance: base-select;
+
+        .card{
+            animation: topDown 6s;
+            animation-iteration-count: infinite;
+        }
+          
+
+        /* for img animatioin */
+        @keyframes topDown {
+        from{
+            transform: translate(0px, 4px);
+            filter: drop-shadow(0px 30px 30px rgba(0,20,200,0.3));
+            
         }
 
-        ::picker(select){
-            background: #ee7642;
-            border: none;
-            color: black;
-            padding: 5px;
-            border-radius: 4px;
+        50%{
+            transform: translate(0px, 12px);
+            filter: drop-shadow(0px 30px 30px rgba(0,20,200,0.5));
         }
 
-        select option:hover{
-            color: white;
-            background:rgba(20,20,20,0.5);
-            border-radius: 5px;
+        to{
+            transform: translate(0px, 4px);
+            filter: drop-shadow(0px 30px 30px rgba(0,20,200,0.3));
+        }
         }
     </style>
 </head>
 <body>
 
      <nav class="flex justify-center items-center mt-5">
-        <div class="flex items-center gap-4 bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-3xl w-70 md:w-80 lg:w-100 border border-amber-600">
+        <div class="flex items-center gap-4 bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-3xl w-70 md:w-80 lg:w-100 border border-white">
             <a href="{{ route('admin.home') }}">
                 <h3 class="text-[white] text-2xl font-extrabold font-sans cursor-pointer" >RestoMenu</h3>
             </a>
@@ -44,7 +52,7 @@
                 <button type="button" id="kitchen-sound-toggle"
                     data-fetch-url="{{ route('admin.notifications.index') }}"
                     aria-label="Mute sound alerts" aria-pressed="true" title="Sound on"
-                    class="relative inline-flex h-9 w-9 items-center justify-center rounded-4xl text-[#ee7642] transition hover:bg-[#222] active:bg-[#111] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    class="relative inline-flex h-9 w-9 items-center justify-center rounded-4xl text-white transition hover:bg-[#222] active:bg-[#111] focus:outline-none focus:ring-2 focus:ring-white">
                     <svg id="kitchen-sound-on-icon" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0h6z" />
                     </svg>
@@ -55,7 +63,7 @@
                 </button>
 
                 <button onclick="toggleFullScreen()" class="shrink-0 hover:bg-[#222] active:bg-[#111] rounded-4xl p-0.5">
-                    <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-8 text-[#ee7642]">
+                    <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-8 text-white">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
                     </svg>
                 </button>
@@ -93,10 +101,10 @@
                 $minutes = (int) $order->created_at?->diffInMinutes(now());
             @endphp
 
-            <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 rounded-2xl p-0 border border-amber-600 hover:shadow-[0px_3px_20px_#ee7642] transition duration-500 active:shadow-none">
-                <div class="bg-amber-700 rounded-t-2xl px-3 py-2 flex items-center">
-                    <h2 class="text-white font-sans font-bold">{{ $headline }}</h2>
-                    <span class="text-white ml-auto border border-white py-0.5 px-2 rounded-2xl">{{ $minutes }} Minutes</span>
+            <div class="flex flex-col text-black bg-[rgba(20,20,20,0.5)] backdrop-blur-2xl w-70 md:w-55 lg:w-50 h-full m-auto my-10 rounded-2xl p-0 shadow-[0px_2px_5px_#ee7642] hover:shadow-[0px_2px_30px_#ee7642] transition duration-500 active:shadow-none card">
+                <div class="bg-white rounded-t-2xl px-3 py-2 flex items-center">
+                    <h2 class="text-black font-sans font-bold mr-2">{{ $headline }}</h2>
+                    <span class="text-black ml-auto border border-black py-0.5 px-2 rounded-2xl">{{ $minutes }} Minutes</span>
                 </div>
 
                 <div class="text-white px-5 py-5">
@@ -108,7 +116,20 @@
                     @endforeach
                 </div>
 
-                <div class="bg-amber-700 mt-auto py-2 rounded-b-2xl text-center text-white">
+                 <!-- special instructions from users -->
+                <div class="px-5 rounded-2xl mt-5 mb-5">
+                    <h3 class="text-white font-bold text-[18px]">Special Instructions</h3>
+                    <p class="text-white mt-3 font-semibold text-[14px]">Less Oil, less spicy</p>
+                </div>
+
+                <!-- table no and order no -->
+
+                <div class="px-5 mt-3 flex flex-wrap gap-2">
+                    <span class="bg-white text-black px-2 rounded-2xl">Table No. </span>
+                    <span class="bg-orange-600 px-2 text-white rounded-2xl">Order No. </span>
+                </div>
+
+                <div class="bg-white mt-auto py-2 rounded-b-2xl text-center text-black">
                     {{ $typeLabels[$order->order_type] ?? ucfirst(str_replace('_', ' ', (string) $order->order_type)) }}
                 </div>
             </div>
