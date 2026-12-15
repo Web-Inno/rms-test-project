@@ -100,5 +100,53 @@
                 </div>
             </form>
         </section>
+
+        <section class="admin-glass-card mt-6 p-6">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Order Tax (Exclusive)</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Configure an exclusive percentage tax applied to discounted food plus delivery fee. Leave disabled or at 0% until your restaurant is ready to collect tax.
+            </p>
+
+            <form method="POST" action="{{ route('admin.settings.payments.tax.update') }}" class="mt-5 grid gap-5 sm:grid-cols-2">
+                @csrf
+                <div class="flex items-center justify-between rounded-xl border border-stone-200/80 bg-white/60 px-4 py-3 dark:border-stone-700 dark:bg-stone-800/50">
+                    <div>
+                        <label for="tax_enabled" class="text-sm font-semibold text-stone-900 dark:text-white">Enable Order Tax</label>
+                        <p class="text-xs text-stone-500 dark:text-stone-400">Applies exclusive tax on new orders.</p>
+                    </div>
+                    <input
+                        id="tax_enabled"
+                        name="tax_enabled"
+                        type="checkbox"
+                        value="1"
+                        @checked(old('tax_enabled', $taxEnabled))
+                        class="h-5 w-5 rounded border-stone-300 text-orange-500 focus:ring-orange-500"
+                    >
+                </div>
+
+                <div>
+                    <label for="tax_rate" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        Tax Rate (%)
+                    </label>
+                    <input
+                        id="tax_rate"
+                        name="tax_rate"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        required
+                        value="{{ old('tax_rate', number_format((float) $taxRate, 2, '.', '')) }}"
+                        class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                    >
+                </div>
+
+                <div class="sm:col-span-2 flex justify-end">
+                    <button type="submit" class="admin-btn-primary px-5 py-2.5 text-sm">
+                        Save Tax Settings
+                    </button>
+                </div>
+            </form>
+        </section>
     </div>
 @endsection

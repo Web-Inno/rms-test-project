@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
 
     <title>@yield('title', 'Admin Panel')</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    @include('partials.favicon')
     <script>
         (function () {
             try {
@@ -57,17 +57,25 @@
                 class="admin-glass-sidebar fixed inset-y-0 left-0 z-50 flex h-screen w-[256px] -translate-x-full flex-col overflow-hidden text-white shadow-2xl transition-all duration-300 ease-in-out lg:w-[224px] lg:translate-x-0 lg:shadow-none"
                 aria-label="Admin navigation">
 
+                @php
+                    $adminSiteName = \App\Models\Setting::siteName();
+                    $adminSiteLogoUrl = \App\Models\Setting::siteLogoUrl();
+                @endphp
                 <!-- Sidebar logo and mobile close button -->
                 <div class="flex items-center justify-between border-b border-white/20 px-5 py-5 dark:border-stone-800/80">
                     <a id="sidebar-brand-link" href="{{ route('home') }}"
                         title="Back to client site"
                         class="flex items-center gap-2.5 rounded-xl px-1 py-1 text-lg font-bold tracking-tight text-white transition hover:text-orange-100 focus:outline-none focus:ring-2 focus:ring-white/70">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm dark:bg-orange-500 dark:text-white">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
-                            </svg>
-                        </span>
-                        <span class="sidebar-label truncate">RestoMenu</span>
+                        @if ($adminSiteLogoUrl)
+                            <img src="{{ $adminSiteLogoUrl }}" alt="{{ $adminSiteName }}" class="h-8 w-8 shrink-0 rounded-xl bg-white object-cover shadow-sm">
+                        @else
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm dark:bg-orange-500 dark:text-white">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
+                                </svg>
+                            </span>
+                        @endif
+                        <span class="sidebar-label truncate">{{ $adminSiteName }}</span>
                     </a>
 
                     <button id="sidebar-close" type="button"
@@ -97,6 +105,18 @@
                                 'route' => 'admin.reports',
                                 'active' => 'admin.reports*',
                                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />',
+                            ],
+                            [
+                                'label' => 'Accounting',
+                                'route' => 'admin.accounting',
+                                'active' => 'admin.accounting*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V6m0 12v-2m9-4a9 9 0 11-18 0 9 9 0 0118 0z" />',
+                            ],
+                            [
+                                'label' => 'Invoices',
+                                'route' => 'admin.invoices',
+                                'active' => 'admin.invoices*',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />',
                             ],
                         ],
                         'Operations' => [
@@ -131,6 +151,13 @@
                                 'active' => 'admin.reservations*',
                                 'badge' => $pendingReservationsCount > 0 ? $pendingReservationsCount : null,
                                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />',
+                            ],
+                            [
+                                'label' => 'Kitchen Display',
+                                'route' => 'admin.kitchen-display',
+                                'active' => 'admin.kitchen-display*',
+                                'target' => '_blank',
+                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V5z" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 20h8M12 16v4" />',
                             ],
                         ],
                         'Customer Growth' => [
@@ -193,6 +220,7 @@
                                     @php($isActive = request()->routeIs($item['active']))
                                     <a href="{{ route($item['route']) }}"
                                         title="{{ $item['label'] }}"
+                                        @if (!empty($item['target'])) target="{{ $item['target'] }}" rel="noopener noreferrer" @endif
                                         aria-current="{{ $isActive ? 'page' : 'false' }}"
                                         class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ $isActive ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
                                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -632,6 +660,90 @@
             let cachedItems = [];
             let unreadCount = 0;
             let currentSound = { sound_enabled: true, sound_url: '', volume: 80, categories: {} };
+            let adminAudioCtx = null;
+
+            const hideSoundBlockedPrompt = () => {
+                document.getElementById('admin-sound-unlock-banner')?.remove();
+            };
+
+            const showSoundBlockedPrompt = () => {
+                if (!currentSound.sound_enabled || document.getElementById('admin-sound-unlock-banner')) return;
+                const btn = document.createElement('button');
+                btn.id = 'admin-sound-unlock-banner';
+                btn.type = 'button';
+                btn.className = 'fixed bottom-4 left-4 z-[85] inline-flex items-center gap-2 rounded-full border border-amber-400/80 bg-amber-500 px-4 py-2 text-xs font-bold text-white shadow-xl shadow-amber-500/30 transition hover:bg-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-400';
+                btn.innerHTML = '<span>Sound blocked by browser — Click to enable alerts</span>';
+                btn.addEventListener('click', () => {
+                    unlockAdminAudio();
+                    playAlertSound(true, 'order');
+                    hideSoundBlockedPrompt();
+                });
+                document.body.appendChild(btn);
+            };
+
+            const unlockAdminAudio = () => {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!adminAudioCtx || adminAudioCtx.state === 'closed') {
+                        adminAudioCtx = new Ctx();
+                    }
+                    if (adminAudioCtx.state === 'suspended') {
+                        adminAudioCtx.resume().then(() => {
+                            if (adminAudioCtx?.state === 'running') {
+                                hideSoundBlockedPrompt();
+                                document.removeEventListener('pointerdown', unlockAdminAudio);
+                                document.removeEventListener('keydown', unlockAdminAudio);
+                                document.removeEventListener('click', unlockAdminAudio);
+                            }
+                        }).catch(() => {});
+                    } else if (adminAudioCtx.state === 'running') {
+                        hideSoundBlockedPrompt();
+                        document.removeEventListener('pointerdown', unlockAdminAudio);
+                        document.removeEventListener('keydown', unlockAdminAudio);
+                        document.removeEventListener('click', unlockAdminAudio);
+                    }
+                } catch {}
+            };
+
+            document.addEventListener('pointerdown', unlockAdminAudio);
+            document.addEventListener('keydown', unlockAdminAudio);
+            document.addEventListener('click', unlockAdminAudio);
+
+            const playFallbackBeep = async (volumeRatio = 0.8) => {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return false;
+                    if (!adminAudioCtx || adminAudioCtx.state === 'closed') {
+                        adminAudioCtx = new Ctx();
+                    }
+                    if (adminAudioCtx.state === 'suspended') {
+                        await Promise.race([
+                            adminAudioCtx.resume(),
+                            new Promise((r) => setTimeout(r, 150)),
+                        ]);
+                    }
+                    if (adminAudioCtx.state !== 'running') {
+                        return false;
+                    }
+                    const now = adminAudioCtx.currentTime;
+                    const osc = adminAudioCtx.createOscillator();
+                    const gain = adminAudioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.setValueAtTime(1046.5, now + 0.12);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(Math.max(0.05, 0.3 * volumeRatio), now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                    osc.connect(gain).connect(adminAudioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.37);
+                    await new Promise((r) => setTimeout(r, 400));
+                    return true;
+                } catch {
+                    return false;
+                }
+            };
 
             const categoryForEventType = (eventType) => {
                 const type = String(eventType || '').toLowerCase();
@@ -658,12 +770,40 @@
             };
 
             const playAlertSound = (isManualTest = false, category = 'order') => new Promise((resolve) => {
-                const soundUrl = currentSound.categories?.[category]?.sound_url || currentSound.sound_url;
-                if (!soundUrl) return resolve(false);
                 if (!isManualTest && !currentSound.sound_enabled) return resolve(false);
 
+                const volumeRatio = Math.max(0, Math.min(1, Number(currentSound.volume ?? 80) / 100));
+                const soundUrl = currentSound.categories?.[category]?.sound_url || currentSound.sound_url;
+
+                const tryFallback = async () => {
+                    const ok = await playFallbackBeep(volumeRatio);
+                    if (ok) {
+                        hideSoundBlockedPrompt();
+                        if (audioStatusEl) {
+                            audioStatusEl.textContent = isManualTest ? 'Sound unlocked & ready' : '';
+                            audioStatusEl.className = 'text-[11px] text-emerald-600 dark:text-emerald-400';
+                        }
+                    } else {
+                        showSoundBlockedPrompt();
+                        if (audioStatusEl) {
+                            audioStatusEl.textContent = 'Sound blocked by browser — click Test Sound to enable';
+                            audioStatusEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
+                        }
+                    }
+                    return ok;
+                };
+
+                if (!soundUrl) {
+                    activeAudioCount += 1;
+                    tryFallback().then((ok) => {
+                        activeAudioCount = Math.max(0, activeAudioCount - 1);
+                        resolve(ok);
+                    });
+                    return;
+                }
+
                 const audio = new Audio(soundUrl);
-                audio.volume = Math.max(0, Math.min(1, Number(currentSound.volume ?? 80) / 100));
+                audio.volume = volumeRatio;
 
                 let settled = false;
                 activeAudioCount += 1;
@@ -675,20 +815,19 @@
                 };
 
                 audio.addEventListener('ended', () => finish(true), { once: true });
-                audio.addEventListener('error', () => finish(false), { once: true });
+                audio.addEventListener('error', () => {
+                    tryFallback().then(finish);
+                }, { once: true });
                 setTimeout(() => finish(true), 2500);
 
                 audio.play().then(() => {
+                    hideSoundBlockedPrompt();
                     if (audioStatusEl) {
                         audioStatusEl.textContent = isManualTest ? 'Sound unlocked & ready' : '';
                         audioStatusEl.className = 'text-[11px] text-emerald-600 dark:text-emerald-400';
                     }
                 }).catch(() => {
-                    if (audioStatusEl) {
-                        audioStatusEl.textContent = 'Sound blocked by browser ΓÇö click Test Sound to enable';
-                        audioStatusEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
-                    }
-                    finish(false);
+                    tryFallback().then(finish);
                 });
             });
 
@@ -709,20 +848,46 @@
                     document.body.appendChild(container);
                 }
 
+                const eventType = String(payload.event_type || '').toLowerCase();
+                let borderClass = 'border-orange-300/80 shadow-orange-500/15 dark:border-orange-500/40';
+                let accentClass = 'text-orange-600 dark:text-orange-400';
+                let btnClass = 'bg-orange-500 hover:bg-orange-600';
+                let typeLabel = escapeHtml(String(payload.order_type || 'order').replace('_', '-').toUpperCase());
+                let actionLabel = 'Open Order';
+
+                if (eventType === 'out_of_stock') {
+                    borderClass = 'border-red-300/80 shadow-red-500/15 dark:border-red-500/40';
+                    accentClass = 'text-red-600 dark:text-red-400';
+                    btnClass = 'bg-red-600 hover:bg-red-700';
+                    typeLabel = 'OUT OF STOCK';
+                    actionLabel = 'View Item';
+                } else if (eventType === 'low_stock') {
+                    borderClass = 'border-amber-300/80 shadow-amber-500/15 dark:border-amber-500/40';
+                    accentClass = 'text-amber-600 dark:text-amber-400';
+                    btnClass = 'bg-amber-600 hover:bg-amber-700';
+                    typeLabel = 'LOW STOCK';
+                    actionLabel = 'View Item';
+                } else if (eventType.startsWith('reservation_')) {
+                    borderClass = 'border-emerald-300/80 shadow-emerald-500/15 dark:border-emerald-500/40';
+                    accentClass = 'text-emerald-600 dark:text-emerald-400';
+                    btnClass = 'bg-emerald-600 hover:bg-emerald-700';
+                    typeLabel = 'RESERVATION';
+                    actionLabel = 'Open Reservation';
+                }
+
                 const toast = document.createElement('div');
-                toast.className = 'rounded-2xl border border-orange-300/80 bg-white/95 p-4 shadow-2xl shadow-orange-500/15 backdrop-blur-xl dark:border-orange-500/40 dark:bg-stone-900/95';
-                const tableTag = payload.table_name ? `Table ${escapeHtml(payload.table_name)} ┬╖ ` : '';
-                const typeLabel = escapeHtml(String(payload.order_type || 'order').replace('_', '-').toUpperCase());
+                toast.className = `rounded-2xl border ${borderClass} bg-white/95 p-4 shadow-2xl backdrop-blur-xl dark:bg-stone-900/95`;
+                const tableTag = payload.table_name ? `Table ${escapeHtml(payload.table_name)} &middot; ` : '';
 
                 toast.innerHTML = `
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0 flex-1">
-                            <p class="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">${typeLabel}</p>
+                            <p class="text-xs font-bold uppercase tracking-wider ${accentClass}">${typeLabel}</p>
                             <p class="mt-0.5 text-sm font-bold text-stone-900 dark:text-white">${escapeHtml(payload.title || payload.order_number)}</p>
                             <p class="mt-0.5 text-xs text-stone-600 dark:text-stone-300">${tableTag}${escapeHtml(payload.body)}</p>
                             <div class="mt-2.5 flex items-center gap-3">
-                                <a href="${escapeHtml(payload.url || '#')}" class="inline-flex items-center rounded-lg bg-orange-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-orange-600">
-                                    Open Order
+                                <a href="${escapeHtml(payload.url || '#')}" class="inline-flex items-center rounded-lg ${btnClass} px-3 py-1 text-xs font-semibold text-white transition">
+                                    ${actionLabel}
                                 </a>
                                 <button type="button" data-toast-close class="text-xs font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200">
                                     Dismiss
@@ -891,7 +1056,10 @@
                 }
             });
 
-            testSoundBtn?.addEventListener('click', () => playAlertSound(true, 'order'));
+            testSoundBtn?.addEventListener('click', () => {
+                unlockAdminAudio();
+                playAlertSound(true, 'order');
+            });
 
             loadPersistedNotifications();
             setInterval(loadPersistedNotifications, 5000);
@@ -934,6 +1102,9 @@
                         loadPersistedNotifications();
                         broadcastOrderChange(payload);
                     });
+
+                window.Echo.private('admin.notifications')
+                    .listen('.notification.created', handleIncomingOrderBroadcast);
             };
 
             if (document.readyState === 'loading') {
@@ -950,7 +1121,7 @@
                     const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
                     const hasOpenDialog = Boolean(document.querySelector('[role="dialog"]:not(.hidden)'));
                     if (isTyping || hasOpenDialog) return;
-                    if (activeAudioCount > 0 && Date.now() - waitStart < 3000) {
+                    if (activeAudioCount > 0 && Date.now() - waitStart < 5000) {
                         timer = setTimeout(tryReload, 250);
                         return;
                     }
@@ -959,7 +1130,7 @@
                 const scheduleReload = () => {
                     if (timer) clearTimeout(timer);
                     waitStart = Date.now();
-                    timer = setTimeout(tryReload, 500);
+                    timer = setTimeout(tryReload, 800);
                 };
 
                 const attach = () => {

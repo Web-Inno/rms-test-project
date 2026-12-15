@@ -64,7 +64,9 @@
 
                     list.innerHTML = items.map((item) => {
                         const typeLabel = item.order_type ? String(item.order_type).replace(/_/g, ' ') : '';
-                        const url = `${lookupBase}?order_number=${encodeURIComponent(String(item.order_number))}`;
+                        const params = new URLSearchParams({ order_number: String(item.order_number) });
+                        if (item.customer_phone) params.set('phone', String(item.customer_phone));
+                        const url = `${lookupBase}?${params.toString()}`;
                         return `
                             <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                 <div class="min-w-0">

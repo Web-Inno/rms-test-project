@@ -10,7 +10,12 @@
         <div class="admin-glass-card p-5">
             <p class="text-sm text-slate-500 dark:text-slate-400">Revenue today</p>
             <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ number_format($revenueToday, 0) }} MMK</p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Excludes cancelled orders</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Excludes tax &amp; cancelled
+                @if (($taxCollectedToday ?? 0) > 0)
+                    · Tax: {{ number_format($taxCollectedToday, 0) }} MMK
+                @endif
+            </p>
         </div>
         <div class="admin-glass-card p-5">
             <p class="text-sm text-slate-500 dark:text-slate-400">Orders today</p>
@@ -51,8 +56,11 @@
                     <p class="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{{ $totalOrders }}</p>
                 </div>
                 <div class="admin-glass-subcard p-4">
-                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Sales total</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Sales total (excl. tax)</p>
                     <p class="mt-1.5 text-2xl font-bold text-orange-600 dark:text-orange-400">{{ number_format($salesTotal, 0) }} MMK</p>
+                    @if (($taxCollectedTotal ?? 0) > 0)
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tax collected: {{ number_format($taxCollectedTotal, 0) }} MMK</p>
+                    @endif
                 </div>
             </div>
 

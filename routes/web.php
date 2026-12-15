@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AdminAccountingController;
+use App\Http\Controllers\AdminInvoiceController;
 use App\Http\Controllers\AdminReservationController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerController;
@@ -65,6 +67,7 @@ Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
 Route::resource('menus', MenuController::class)->only(['show']);
 Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:15,1')->name('orders.store');
 Route::get('/orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
+Route::get('/orders/{order:order_number}/receipt', [OrderController::class, 'customerReceipt'])->name('orders.receipt');
 Route::view('/orders/history', 'pages.order-history')->name('orders.history');
 Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])->name('orders.status');
 
@@ -116,6 +119,26 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/reports', [ReportController::class, 'index'])->name('reports');
         Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 
+        // Accounting, Expenses & Vouchers.
+        Route::get('/accounting', [AdminAccountingController::class, 'index'])->name('accounting');
+        Route::post('/accounting/accounts', [AdminAccountingController::class, 'storeAccount'])->name('accounting.accounts.store');
+        Route::post('/accounting/expenses', [AdminAccountingController::class, 'storeExpense'])->name('accounting.expenses.store');
+        Route::post('/accounting/expenses/{expense}/post', [AdminAccountingController::class, 'postExpense'])->name('accounting.expenses.post');
+        Route::post('/accounting/expenses/{expense}/reverse', [AdminAccountingController::class, 'reverseExpense'])->name('accounting.expenses.reverse');
+        Route::delete('/accounting/expenses/{expense}', [AdminAccountingController::class, 'destroyDraftExpense'])->name('accounting.expenses.destroy');
+        Route::post('/accounting/vouchers', [AdminAccountingController::class, 'storeVoucher'])->name('accounting.vouchers.store');
+        Route::post('/accounting/vouchers/{voucher}/post', [AdminAccountingController::class, 'postVoucher'])->name('accounting.vouchers.post');
+        Route::post('/accounting/vouchers/{voucher}/reverse', [AdminAccountingController::class, 'reverseVoucher'])->name('accounting.vouchers.reverse');
+        Route::delete('/accounting/vouchers/{voucher}', [AdminAccountingController::class, 'destroyDraftVoucher'])->name('accounting.vouchers.destroy');
+        Route::post('/accounting/receipts/{receipt}/post', [AdminAccountingController::class, 'postReceipt'])->name('accounting.receipts.post');
+
+        // Consolidated Session Invoices & Partial Payments.
+        Route::get('/invoices', [AdminInvoiceController::class, 'index'])->name('invoices');
+        Route::post('/sessions/{session}/invoice', [AdminInvoiceController::class, 'storeForSession'])->name('invoices.store-for-session');
+        Route::get('/invoices/{invoice}', [AdminInvoiceController::class, 'show'])->name('invoices.show');
+        Route::post('/invoices/{invoice}/payments', [AdminInvoiceController::class, 'recordPayment'])->name('invoices.payments.store');
+        Route::post('/invoice-payments/{payment}/verify', [AdminInvoiceController::class, 'verifyPayment'])->name('invoices.payments.verify');
+
         // Menu management.
         Route::get('/menus', [MenuController::class, 'index'])->name('menus');
         Route::get('/menus/create', [MenuController::class, 'create'])->name('menus.create');
@@ -158,6 +181,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/reservations/{reservation}/complete', [AdminReservationController::class, 'complete'])->name('reservations.complete');
         Route::post('/reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])->name('reservations.no-show');
         Route::post('/reservations/{reservation}/cancel', [AdminReservationController::class, 'cancel'])->name('reservations.cancel');
+        Route::post('/reservations/{reservation}/meal-voucher', [AdminReservationController::class, 'issueMealVoucher'])->name('reservations.meal-voucher');
         Route::delete('/reservations/batch', [AdminReservationController::class, 'batchDestroy'])->name('reservations.batch-destroy');
         Route::delete('/reservations/{reservation}', [AdminReservationController::class, 'destroy'])->name('reservations.destroy');
         Route::put('/tables/{id}', [TableController::class, 'update'])->name('tables.update');
@@ -193,6 +217,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::patch('/orders/{id}/payment', [OrderController::class, 'reviewPayment'])->name('orders.payment.review');
         Route::patch('/orders/{id}/collect-cash', [OrderController::class, 'collectCash'])->name('orders.collect-cash');
+        Route::get('/orders/{id}/receipt', [OrderController::class, 'adminReceipt'])->name('orders.receipt');
         Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
         Route::put('/orders/{id}', [OrderController::class, 'update'])->name('orders.update');
         Route::delete('/orders/batch', [OrderController::class, 'batchDestroy'])->name('orders.batch-destroy');
@@ -220,6 +245,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/settings/general', [SettingsController::class, 'updateGeneral'])->name('settings.general.update');
         Route::get('/settings/payments', [SettingsController::class, 'payments'])->name('settings.payments');
         Route::post('/settings/payments/wallet', [SettingsController::class, 'updatePaymentsWallet'])->name('settings.payments.wallet.update');
+        Route::post('/settings/payments/tax', [SettingsController::class, 'updatePaymentsTax'])->name('settings.payments.tax.update');
         Route::get('/settings/operations', [SettingsController::class, 'operations'])->name('settings.operations');
         Route::get('/settings/delivery', [SettingsController::class, 'delivery'])->name('settings.delivery');
         Route::post('/settings/delivery', [SettingsController::class, 'updateDelivery'])->name('settings.delivery.update');

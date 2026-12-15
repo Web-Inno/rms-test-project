@@ -12,6 +12,8 @@ use App\Models\PromotionRedemption;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Models\TableSession;
+use App\Services\OrderPricingService;
+use App\Services\PaymentReceiptService;
 use App\Services\StaffNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +36,7 @@ class OrderController extends Controller
                 'items.menu',
                 'paymentReviewer',
                 'cashCollector',
+                'receipt',
             ])->findOrFail($id)
         );
     }
@@ -56,6 +59,7 @@ class OrderController extends Controller
             'items.menu',
             'paymentReviewer',
             'cashCollector',
+            'receipt',
         ])
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
                 $query->where('order_number', 'like', "%{$search}%")
@@ -317,19 +321,17 @@ class OrderController extends Controller
                     ];
                 });
 
-                $itemsSubtotal = $lineItems->sum(
-                    fn (array $item) => (float) $item['unit_price'] * $item['quantity']
-                );
+                $itemsSubtotal = OrderPricingService::calculateItemsSubtotal($lineItems);
 
-                $deliveryFee = 0.0;
+                $deliveryFee = '0.00';
                 if ($orderType === 'delivery') {
                     $minDeliveryOrder = Setting::minDeliveryOrder();
                     abort_if(
-                        $minDeliveryOrder > 0 && $itemsSubtotal < $minDeliveryOrder,
+                        $minDeliveryOrder > 0 && (float) $itemsSubtotal < $minDeliveryOrder,
                         422,
                         'Minimum order for delivery is ' . number_format($minDeliveryOrder, 0) . ' MMK.'
                     );
-                    $deliveryFee = Setting::deliveryFee();
+                    $deliveryFee = number_format(Setting::deliveryFee(), 2, '.', '');
                 }
 
                 // Find or create a CRM customer using the customer's phone number.
@@ -379,7 +381,7 @@ class OrderController extends Controller
 
                 // Validate and calculate the coupon discount.
                 $coupon = null;
-                $discountAmount = 0.0;
+                $discountAmount = '0.00';
                 $couponCode = strtoupper(trim((string) ($data['coupon_code'] ?? '')));
 
                 if ($couponCode !== '') {
@@ -395,55 +397,30 @@ class OrderController extends Controller
 
                     if (
                         ! $coupon ||
-                        (int) $coupon->customer_id !== (int) $customer->id ||
-                        $coupon->used_at ||
-                        ($coupon->expires_at && $coupon->expires_at->isPast())
+                        (int) $coupon->customer_id !== (int) $customer->id
                     ) {
                         throw ValidationException::withMessages([
                             'coupon_code' => 'This coupon is invalid, expired, or already used.',
                         ]);
                     }
 
-                    if ($itemsSubtotal < (float) $coupon->minimum_order_amount) {
+                    $couponError = $this->resolveCouponEligibilityError($coupon, $tableSession, (float) $itemsSubtotal);
+                    if ($couponError !== null) {
                         throw ValidationException::withMessages([
-                            'coupon_code' => 'Your order does not meet the minimum amount for this coupon.',
+                            'coupon_code' => $couponError,
                         ]);
                     }
 
-                    if ($coupon->promotion_id) {
-                        $promotion = Promotion::find($coupon->promotion_id);
-
-                        if (
-                            ! $promotion ||
-                            ! $promotion->is_active ||
-                            ($promotion->starts_at && $promotion->starts_at->isFuture()) ||
-                            ($promotion->ends_at && $promotion->ends_at->isPast())
-                        ) {
-                            throw ValidationException::withMessages([
-                                'coupon_code' => 'This promotion is no longer active.',
-                            ]);
-                        }
-                    }
-
-                    if ($coupon->discount_type === 'percentage') {
-                        $discountAmount = $itemsSubtotal * ((float) $coupon->discount_value / 100);
-                    } elseif (in_array($coupon->discount_type, ['fixed', 'fixed_amount'], true)) {
-                        $discountAmount = (float) $coupon->discount_value;
-                    } else {
-                        throw ValidationException::withMessages([
-                            'coupon_code' => 'Unsupported coupon discount type.',
-                        ]);
-                    }
-
-                    if ($coupon->maximum_discount !== null) {
-                        $discountAmount = min($discountAmount, (float) $coupon->maximum_discount);
-                    }
-
-                    $discountAmount = round(min($discountAmount, $itemsSubtotal), 2);
+                    $discountAmount = OrderPricingService::calculateCouponDiscount($itemsSubtotal, $coupon);
                 }
 
-                $finalItemsSubtotal = max(0, $itemsSubtotal - $discountAmount);
-                $finalTotal = $finalItemsSubtotal + $deliveryFee;
+                $pricing = OrderPricingService::calculateTotals(
+                    $itemsSubtotal,
+                    $discountAmount,
+                    $deliveryFee,
+                    Setting::isTaxEnabled(),
+                    Setting::taxRate(),
+                );
 
                 // Create the order with both main-branch and CRM fields.
                 $order = Order::create([
@@ -459,10 +436,12 @@ class OrderController extends Controller
                     'delivery_address' => $data['delivery_address'] ?? null,
                     'order_number' => $this->generateShortOrderNumber(),
                     'status' => 'pending',
-                    'items_subtotal' => $itemsSubtotal,
-                    'discount_amount' => $discountAmount,
-                    'subtotal' => $finalTotal,
-                    'delivery_fee' => $deliveryFee,
+                    'items_subtotal' => $pricing['items_subtotal'],
+                    'discount_amount' => $pricing['discount_amount'],
+                    'subtotal' => $pricing['amount_due'],
+                    'delivery_fee' => $pricing['delivery_fee'],
+                    'tax_rate' => $pricing['tax_rate'],
+                    'tax_amount' => $pricing['tax_amount'],
                     'payment_method' => $paymentMethod,
                     'payment_status' => 'pending',
                     'payment_reference' => $paymentRef,
@@ -572,7 +551,8 @@ class OrderController extends Controller
                         ? (float) $coupon->maximum_discount
                         : null,
                     'expires_at' => $coupon->expires_at?->toIso8601String(),
-                    'promotion_name' => $coupon->promotion?->name ?? 'Customer Reward',
+                    'promotion_name' => $coupon->promotion?->name ?? ($coupon->reservation_id ? 'Reservation Meal Voucher' : 'Customer Reward'),
+                    'reservation_restricted' => $coupon->reservation_id !== null || $coupon->table_session_id !== null,
                 ];
             })->values(),
         ]);
@@ -587,6 +567,8 @@ class OrderController extends Controller
             'coupon_code' => ['required', 'string', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:40'],
             'items_subtotal' => ['required', 'numeric', 'min:0'],
+            'table_token' => ['nullable', 'exists:tables,public_token'],
+            'session_join_code' => ['nullable', 'string', 'max:8'],
         ]);
 
         $customer = Customer::where('phone', trim($data['customer_phone']))->first();
@@ -602,14 +584,53 @@ class OrderController extends Controller
             ->where('customer_id', $customer->id)
             ->first();
 
-        if (
-            ! $coupon ||
-            $coupon->used_at ||
-            ($coupon->expires_at && $coupon->expires_at->isPast())
-        ) {
+        if (! $coupon) {
             return response()->json([
                 'message' => 'Coupon is invalid, expired, or already used.',
             ], 422);
+        }
+
+        $tableSession = null;
+        if (! empty($data['table_token'])) {
+            $table = Table::where('public_token', $data['table_token'])->first();
+            if ($table) {
+                $candidateSession = TableSession::activeForTable($table->id);
+                $providedCode = trim((string) ($data['session_join_code'] ?? ''));
+                if ($candidateSession && $providedCode !== '' && hash_equals($candidateSession->join_code, $providedCode)) {
+                    $tableSession = $candidateSession;
+                }
+            }
+        }
+
+        $itemsSubtotal = (float) $data['items_subtotal'];
+        $couponError = $this->resolveCouponEligibilityError($coupon, $tableSession, $itemsSubtotal);
+        if ($couponError !== null) {
+            return response()->json([
+                'message' => $couponError,
+            ], 422);
+        }
+
+        $discount = (float) OrderPricingService::calculateCouponDiscount($itemsSubtotal, $coupon);
+
+        return response()->json([
+            'valid' => true,
+            'coupon_code' => $coupon->coupon_code,
+            'discount_amount' => $discount,
+            'message' => 'Coupon applied successfully!',
+        ]);
+    }
+
+    private function resolveCouponEligibilityError(
+        CustomerCoupon $coupon,
+        ?TableSession $tableSession,
+        float $itemsSubtotal
+    ): ?string {
+        if ($coupon->used_at || ($coupon->expires_at && $coupon->expires_at->isPast())) {
+            return 'This coupon is invalid, expired, or already used.';
+        }
+
+        if ($itemsSubtotal < (float) $coupon->minimum_order_amount) {
+            return 'Your order does not meet the minimum amount for this coupon.';
         }
 
         if ($coupon->promotion_id) {
@@ -621,41 +642,39 @@ class OrderController extends Controller
                 ($promotion->starts_at && $promotion->starts_at->isFuture()) ||
                 ($promotion->ends_at && $promotion->ends_at->isPast())
             ) {
-                return response()->json([
-                    'message' => 'This promotion is no longer active.',
-                ], 422);
+                return 'This promotion is no longer active.';
             }
         }
 
-        $itemsSubtotal = (float) $data['items_subtotal'];
-        if ($itemsSubtotal < (float) $coupon->minimum_order_amount) {
-            return response()->json([
-                'message' => 'Your order does not meet the minimum amount for this coupon.',
-            ], 422);
+        if ($coupon->reservation_id !== null) {
+            if (! $tableSession || (int) $tableSession->reservation_id !== (int) $coupon->reservation_id) {
+                return 'This voucher is only valid for the dine-in table session linked to its reservation.';
+            }
+
+            $reservation = $coupon->reservation;
+            if (
+                ! $reservation ||
+                ! in_array($reservation->status, [
+                    \App\Models\Reservation::STATUS_CONFIRMED,
+                    \App\Models\Reservation::STATUS_SEATED,
+                    \App\Models\Reservation::STATUS_COMPLETED,
+                ], true)
+            ) {
+                return 'The reservation for this voucher is not active.';
+            }
         }
 
-        if ($coupon->discount_type === 'percentage') {
-            $discount = $itemsSubtotal * ((float) $coupon->discount_value / 100);
-        } elseif (in_array($coupon->discount_type, ['fixed', 'fixed_amount'], true)) {
-            $discount = (float) $coupon->discount_value;
-        } else {
-            return response()->json([
-                'message' => 'Unsupported coupon discount type.',
-            ], 422);
+        if ($coupon->table_session_id !== null) {
+            if (! $tableSession || (int) $tableSession->id !== (int) $coupon->table_session_id) {
+                return 'This voucher is restricted to a specific dining session.';
+            }
         }
 
-        if ($coupon->maximum_discount !== null) {
-            $discount = min($discount, (float) $coupon->maximum_discount);
+        if (! in_array($coupon->discount_type, ['percentage', 'fixed', 'fixed_amount'], true)) {
+            return 'Unsupported coupon discount type.';
         }
 
-        $discount = round(min($discount, $itemsSubtotal), 2);
-
-        return response()->json([
-            'valid' => true,
-            'coupon_code' => $coupon->coupon_code,
-            'discount_amount' => $discount,
-            'message' => 'Coupon applied successfully!',
-        ]);
+        return null;
     }
 
     /**
@@ -674,7 +693,7 @@ class OrderController extends Controller
         $lookupError = null;
 
         if ($orderNumber !== '') {
-            $candidate = Order::with(['table', 'items.menu'])
+            $candidate = Order::with(['table', 'items.menu', 'receipt'])
                 ->where('order_number', $orderNumber)
                 ->first();
 
@@ -710,6 +729,13 @@ class OrderController extends Controller
             'rejection_reason' => $order->rejection_reason,
             'table_name' => $order->table?->name,
             'session_join_code' => $order->session?->join_code,
+            'items_subtotal' => (float) $order->items_subtotal,
+            'discount_amount' => (float) $order->discount_amount,
+            'delivery_fee' => (float) $order->delivery_fee,
+            'tax_rate' => (float) $order->tax_rate,
+            'tax_amount' => (float) $order->tax_amount,
+            'subtotal' => (float) $order->subtotal,
+            'receipt_number' => $order->receipt?->receipt_number,
             'updated_at' => $order->updated_at?->toIso8601String(),
         ]);
     }
@@ -768,6 +794,10 @@ class OrderController extends Controller
                 $wasCancelled = $locked->status === 'cancelled';
                 $locked->update($data);
 
+                if ($targetPaymentStatus === 'verified' && $targetStatus !== 'cancelled') {
+                    PaymentReceiptService::issueForVerifiedOrder($locked, Auth::id());
+                }
+
                 if ($locked->stock_restored_at === null && ($targetStatus === 'cancelled' || $targetPaymentStatus === 'rejected_refunded')) {
                     $this->restoreOrderStock($locked);
                 }
@@ -821,6 +851,8 @@ class OrderController extends Controller
                     'payment_reviewed_by' => Auth::id(),
                 ]);
 
+                PaymentReceiptService::issueForVerifiedOrder($order, Auth::id());
+
                 StaffNotificationService::notifyPaymentApproved($order);
 
                 return $order;
@@ -872,6 +904,8 @@ class OrderController extends Controller
                 'cash_collected_at' => now(),
                 'cash_collection_point' => $point,
             ]);
+
+            PaymentReceiptService::issueForVerifiedOrder($order, Auth::id(), $point);
 
             return $order;
         });
@@ -937,6 +971,49 @@ class OrderController extends Controller
             'success',
             "Order {$order->order_number} marked as " . str_replace('_', ' ', $data['status']) . '.'
         );
+    }
+
+    public function adminReceipt(int $id): View
+    {
+        $order = Order::with(['table', 'receipt.issuer'])->findOrFail($id);
+        abort_unless($order->receipt !== null, 404, 'No verified payment receipt exists for this order.');
+
+        return view('orders.receipt', [
+            'order' => $order,
+            'receipt' => $order->receipt,
+            'backUrl' => route('admin.orders.edit', $order->id),
+            'isAdmin' => true,
+        ]);
+    }
+
+    public function customerReceipt(Request $request, Order $order): View
+    {
+        $order->loadMissing(['table', 'receipt.issuer']);
+        abort_unless($order->receipt !== null, 404, 'No verified payment receipt exists for this order.');
+
+        if (
+            in_array($order->order_type, ['delivery', 'pickup'], true) &&
+            filled($order->customer_phone)
+        ) {
+            $normalizedInput = preg_replace('/\D+/', '', (string) $request->query('phone', ''));
+            $normalizedStored = preg_replace('/\D+/', '', (string) $order->customer_phone);
+
+            abort_unless(
+                $normalizedInput !== '' && $normalizedInput === $normalizedStored,
+                403,
+                'A matching phone number is required to view this receipt.'
+            );
+        }
+
+        return view('orders.receipt', [
+            'order' => $order,
+            'receipt' => $order->receipt,
+            'backUrl' => route('orders.lookup', array_filter([
+                'order_number' => $order->order_number,
+                'phone' => $request->query('phone'),
+            ])),
+            'isAdmin' => false,
+        ]);
     }
 
     private function generateShortOrderNumber(): string

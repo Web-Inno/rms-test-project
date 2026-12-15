@@ -25,7 +25,12 @@ class DashboardController extends Controller
 
         $revenueToday = (float) (clone $activeOrdersQuery)
             ->whereBetween('created_at', [$todayStart, $todayEnd])
-            ->sum('subtotal');
+            ->selectRaw('COALESCE(SUM(subtotal - COALESCE(tax_amount, 0)), 0) as net_revenue')
+            ->value('net_revenue');
+
+        $taxCollectedToday = (float) (clone $activeOrdersQuery)
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->sum('tax_amount');
 
         $ordersToday = (clone $activeOrdersQuery)
             ->whereBetween('created_at', [$todayStart, $todayEnd])
@@ -40,13 +45,16 @@ class DashboardController extends Controller
         $availableMenusCount = Menu::where('is_available', true)->count();
 
         $totalOrders = (clone $activeOrdersQuery)->count();
-        $salesTotal = (float) (clone $activeOrdersQuery)->sum('subtotal');
+        $salesTotal = (float) (clone $activeOrdersQuery)
+            ->selectRaw('COALESCE(SUM(subtotal - COALESCE(tax_amount, 0)), 0) as net_revenue')
+            ->value('net_revenue');
+        $taxCollectedTotal = (float) (clone $activeOrdersQuery)->sum('tax_amount');
 
         // Last 7 days chart data (DB-agnostic)
         $weekStart = now()->subDays(6)->startOfDay();
         $weekOrders = (clone $activeOrdersQuery)
             ->where('created_at', '>=', $weekStart)
-            ->get(['subtotal', 'created_at'])
+            ->get(['subtotal', 'tax_amount', 'created_at'])
             ->groupBy(fn (Order $order) => $order->created_at?->format('Y-m-d'));
 
         $dailyChart = [];
@@ -55,7 +63,7 @@ class DashboardController extends Controller
             $day = now()->subDays($i);
             $key = $day->format('Y-m-d');
             $dayGroup = $weekOrders->get($key, collect());
-            $rev = (float) $dayGroup->sum('subtotal');
+            $rev = (float) $dayGroup->sum(fn (Order $o) => max(0.0, (float) $o->subtotal - (float) ($o->tax_amount ?? 0)));
             if ($rev > $maxDailyRevenue) {
                 $maxDailyRevenue = $rev;
             }
@@ -169,6 +177,7 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', compact(
             'revenueToday',
+            'taxCollectedToday',
             'ordersToday',
             'totalTables',
             'occupiedTables',
@@ -176,6 +185,7 @@ class DashboardController extends Controller
             'availableMenusCount',
             'totalOrders',
             'salesTotal',
+            'taxCollectedTotal',
             'dailyChart',
             'maxDailyRevenue',
             'menuCategoryStats',

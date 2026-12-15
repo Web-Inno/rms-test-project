@@ -11,6 +11,8 @@ class CustomerCoupon extends Model
     protected $fillable = [
         'customer_id',
         'promotion_id',
+        'reservation_id',
+        'table_session_id',
         'coupon_code',
         'discount_type',
         'discount_value',
@@ -39,6 +41,16 @@ class CustomerCoupon extends Model
     public function promotion(): BelongsTo
     {
         return $this->belongsTo(Promotion::class);
+    }
+
+    public function reservation(): BelongsTo
+    {
+        return $this->belongsTo(Reservation::class);
+    }
+
+    public function tableSession(): BelongsTo
+    {
+        return $this->belongsTo(TableSession::class, 'table_session_id');
     }
 
     public function redemption(): HasOne

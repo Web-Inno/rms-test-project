@@ -30,6 +30,8 @@ class Order extends Model
         'items_subtotal',
         'discount_amount',
         'delivery_fee',
+        'tax_rate',
+        'tax_amount',
 
         // Payment information
         'payment_method',
@@ -60,6 +62,8 @@ class Order extends Model
             'items_subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
 
             'payment_reviewed_at' => 'datetime',
             'cash_collected_at' => 'datetime',
@@ -116,6 +120,14 @@ class Order extends Model
     public function items()
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Verified payment receipt / voucher for this order.
+     */
+    public function receipt(): HasOne
+    {
+        return $this->hasOne(PaymentReceipt::class);
     }
 
     /**

@@ -156,4 +156,72 @@ class AdminReportTest extends TestCase
             ->assertSee('Aung Aung')
             ->assertSee('15,000 MMK');
     }
+
+    public function test_reports_distinguish_food_discounts_delivery_tax_and_payment_statuses(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Verified active order: food 10000 - discount 1000 + delivery 2000 = 11000, + 5% tax 550 = 11550
+        Order::create([
+            'order_type' => 'delivery',
+            'order_number' => 'ORD-FIN1',
+            'status' => 'completed',
+            'payment_method' => 'mmqr',
+            'payment_status' => 'verified',
+            'items_subtotal' => '10000.00',
+            'discount_amount' => '1000.00',
+            'delivery_fee' => '2000.00',
+            'tax_rate' => '5.00',
+            'tax_amount' => '550.00',
+            'subtotal' => '11550.00',
+        ]);
+
+        // Unverified pending order: 4000 (excluded from revenue, shown in pending_unverified)
+        Order::create([
+            'order_type' => 'pickup',
+            'order_number' => 'ORD-FIN2',
+            'status' => 'pending',
+            'payment_method' => 'mmqr',
+            'payment_status' => 'pending',
+            'items_subtotal' => '4000.00',
+            'discount_amount' => '0.00',
+            'delivery_fee' => '0.00',
+            'tax_rate' => '0.00',
+            'tax_amount' => '0.00',
+            'subtotal' => '4000.00',
+        ]);
+
+        // Rejected/refunded order: 3000 (excluded from revenue, shown in rejected_refunded_total)
+        Order::create([
+            'order_type' => 'pickup',
+            'order_number' => 'ORD-FIN3',
+            'status' => 'cancelled',
+            'payment_method' => 'mmqr',
+            'payment_status' => 'rejected_refunded',
+            'items_subtotal' => '3000.00',
+            'discount_amount' => '0.00',
+            'delivery_fee' => '0.00',
+            'tax_rate' => '0.00',
+            'tax_amount' => '0.00',
+            'subtotal' => '3000.00',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.reports', [
+            'period' => 'daily',
+            'date' => now()->toDateString(),
+        ]));
+
+        $response->assertOk();
+        $response->assertViewHas('summary', function (array $s) {
+            return abs($s['gross_food_sales'] - 10000.0) < 0.01
+                && abs($s['discounts_given'] - 1000.0) < 0.01
+                && abs($s['net_food_sales'] - 9000.0) < 0.01
+                && abs($s['delivery_fees'] - 2000.0) < 0.01
+                && abs($s['total_revenue'] - 11000.0) < 0.01
+                && abs($s['tax_collected'] - 550.0) < 0.01
+                && abs($s['verified_paid'] - 11550.0) < 0.01
+                && abs($s['pending_unverified'] - 4000.0) < 0.01
+                && abs($s['rejected_refunded_total'] - 3000.0) < 0.01;
+        });
+    }
 }

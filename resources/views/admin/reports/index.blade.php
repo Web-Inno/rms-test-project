@@ -57,11 +57,17 @@
     </p>
 
     {{-- Summary KPIs --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div class="admin-glass-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Total Revenue</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Net Revenue</p>
             <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">{{ number_format($summary['total_revenue'], 0) }} MMK</p>
-            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excludes cancelled orders</p>
+            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excludes tax &amp; cancelled orders</p>
+        </div>
+
+        <div class="admin-glass-card p-5">
+            <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Tax Collected</p>
+            <p class="mt-2 text-2xl font-bold text-stone-900 dark:text-white">{{ number_format($summary['tax_collected'] ?? 0, 0) }} MMK</p>
+            <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Separated from sales revenue</p>
         </div>
 
         <div class="admin-glass-card p-5">
@@ -82,6 +88,52 @@
             <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Excluded from revenue</p>
         </div>
     </div>
+
+    {{-- Sales, Tax & Payment Breakdown --}}
+    <section class="admin-glass-card mt-6 p-5">
+        <h2 class="text-base font-bold text-stone-900 dark:text-white">Sales, Delivery, Tax &amp; Payment Breakdown</h2>
+        <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Food (Gross)</p>
+                <p class="mt-1 text-base font-bold text-stone-900 dark:text-white">{{ number_format($summary['gross_food_sales'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Discounts</p>
+                <p class="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">-{{ number_format($summary['discounts_given'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Food (Net)</p>
+                <p class="mt-1 text-base font-bold text-stone-900 dark:text-white">{{ number_format($summary['net_food_sales'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Delivery Fees</p>
+                <p class="mt-1 text-base font-bold text-stone-900 dark:text-white">{{ number_format($summary['delivery_fees'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Tax Collected</p>
+                <p class="mt-1 text-base font-bold text-stone-900 dark:text-white">{{ number_format($summary['tax_collected'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Verified Paid</p>
+                <p class="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">{{ number_format($summary['verified_paid'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Unverified Pending</p>
+                <p class="mt-1 text-base font-bold text-amber-600 dark:text-amber-400">{{ number_format($summary['pending_unverified'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Rejected / Refunded</p>
+                <p class="mt-1 text-base font-bold text-rose-600 dark:text-rose-400">{{ number_format($summary['rejected_refunded_total'] ?? 0, 0) }} MMK</p>
+            </div>
+            <div class="admin-glass-subcard p-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Posted Expenses</p>
+                <p class="mt-1 text-base font-bold text-stone-900 dark:text-white">{{ number_format($summary['expenses_total'] ?? 0, 0) }} MMK</p>
+            </div>
+        </div>
+        <p class="mt-3 text-xs text-stone-500 dark:text-stone-400">
+            <strong>Definitions:</strong> Net Revenue = Food (Net after coupon discounts) + Delivery Fees, excluding Tax and cancelled/refunded orders. Total Billed (Incl. Tax) = Net Revenue + Tax Collected. Posted Expenses reflect non-reversed posted expenses in the period (COGS/inventory valuation is not automatically deducted).
+        </p>
+    </section>
 
     {{-- Interactive Financial Line Graph --}}
     @php

@@ -10,6 +10,8 @@
     $deliveryEnabled = \App\Models\Setting::isDeliveryEnabled();
     $deliveryFee = \App\Models\Setting::deliveryFee();
     $minDeliveryOrder = \App\Models\Setting::minDeliveryOrder();
+    $taxEnabled = \App\Models\Setting::isTaxEnabled();
+    $taxRate = \App\Models\Setting::taxRate();
     $activeDeliveryAreas = \App\Models\DeliveryArea::active()->orderBy('name')->get(['id', 'name']);
     $deliveryAvailable = $deliveryEnabled && $activeDeliveryAreas->isNotEmpty();
     $defaultOrderType = $deliveryAvailable ? 'delivery' : 'pickup';
@@ -40,6 +42,8 @@
         data-has-delivery-areas="{{ $activeDeliveryAreas->isNotEmpty() ? '1' : '0' }}"
         data-delivery-fee="{{ number_format($deliveryFee, 2, '.', '') }}"
         data-min-delivery-order="{{ number_format($minDeliveryOrder, 2, '.', '') }}"
+        data-tax-enabled="{{ $taxEnabled ? '1' : '0' }}"
+        data-tax-rate="{{ number_format($taxRate, 2, '.', '') }}"
     >
         <div class="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
             <div>
@@ -492,6 +496,10 @@
             <div class="mt-1 hidden items-center justify-between text-sm text-emerald-600 dark:text-emerald-400" data-cart-discount-row>
                 <span>Discount</span>
                 <span class="font-semibold" data-cart-discount-amount>-0 MMK</span>
+            </div>
+            <div class="mt-1 hidden items-center justify-between text-sm text-stone-600 dark:text-stone-400" data-cart-tax-row>
+                <span data-cart-tax-label>Tax</span>
+                <span class="font-medium text-stone-900 dark:text-white" data-cart-tax-amount>0 MMK</span>
             </div>
             <div class="mt-1.5 flex items-center justify-between text-base font-bold text-stone-900 dark:text-white">
                 <span>Total</span>

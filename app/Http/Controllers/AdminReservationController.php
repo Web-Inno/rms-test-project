@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
+use App\Models\CustomerCoupon;
 use App\Models\Reservation;
 use App\Models\Table;
 use App\Models\TableSession;
@@ -66,7 +68,7 @@ class AdminReservationController extends Controller
     {
         $service->expireStaleHolds();
         $reservation->refresh();
-        $reservation->load(['table', 'tables', 'session.orders', 'reviewer', 'depositPaymentVerifier', 'checkedInBy', 'refundedBy']);
+        $reservation->load(['table', 'tables', 'session.orders', 'reviewer', 'depositPaymentVerifier', 'checkedInBy', 'refundedBy', 'mealVouchers.customer']);
 
         return view('admin.reservations.show', compact('reservation'));
     }
@@ -348,6 +350,64 @@ class AdminReservationController extends Controller
         return redirect()
             ->route('admin.reservations.show', $reservation)
             ->with('success', "Reservation {$reservation->booking_reference} cancelled.");
+    }
+
+    public function issueMealVoucher(Request $request, Reservation $reservation): RedirectResponse
+    {
+        abort_unless(
+            in_array($reservation->status, [Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED], true),
+            422,
+            'Meal vouchers can only be issued for confirmed or seated reservations.'
+        );
+
+        $data = $request->validate([
+            'discount_type' => ['required', 'in:percentage,fixed'],
+            'discount_value' => ['required', 'numeric', 'min:0.01'],
+            'minimum_order_amount' => ['nullable', 'numeric', 'min:0'],
+            'maximum_discount' => ['nullable', 'numeric', 'min:0.01'],
+            'validity_days' => ['required', 'integer', 'min:1', 'max:365'],
+            'restrict_to_reservation' => ['nullable', 'boolean'],
+        ]);
+
+        if ($data['discount_type'] === 'percentage' && (float) $data['discount_value'] > 100) {
+            return back()->withErrors(['discount_value' => 'Percentage discount cannot exceed 100%.'])->withInput();
+        }
+
+        $phone = trim((string) $reservation->customer_phone);
+        if ($phone === '') {
+            return back()->withErrors(['meal_voucher' => 'Reservation has no customer phone number.']);
+        }
+
+        $restrict = $request->boolean('restrict_to_reservation', true);
+
+        $coupon = DB::transaction(function () use ($reservation, $data, $phone, $restrict) {
+            $customer = Customer::where('phone', $phone)->first();
+            if (! $customer) {
+                $customer = Customer::create([
+                    'name' => $reservation->customer_name ?: 'Reservation Guest',
+                    'phone' => $phone,
+                ]);
+            }
+
+            do {
+                $code = 'RESV-' . Str::upper(Str::random(8));
+            } while (CustomerCoupon::where('coupon_code', $code)->exists());
+
+            return CustomerCoupon::create([
+                'customer_id' => $customer->id,
+                'promotion_id' => null,
+                'reservation_id' => $restrict ? $reservation->id : null,
+                'table_session_id' => $restrict ? $reservation->table_session_id : null,
+                'coupon_code' => $code,
+                'discount_type' => $data['discount_type'],
+                'discount_value' => $data['discount_value'],
+                'minimum_order_amount' => $data['minimum_order_amount'] ?? 0,
+                'maximum_discount' => $data['maximum_discount'] ?? null,
+                'expires_at' => now()->addDays((int) $data['validity_days']),
+            ]);
+        });
+
+        return back()->with('success', "Meal voucher {$coupon->coupon_code} issued for {$reservation->customer_name} (applies to meal order, not deposit).");
     }
 
     public function destroy(Reservation $reservation): RedirectResponse

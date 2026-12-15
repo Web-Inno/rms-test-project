@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Reservation;
 use Carbon\Carbon;
@@ -38,11 +39,21 @@ class ReportController extends Controller
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Summary']));
-        $writer->addRow(Row::fromValues(['Total Revenue (MMK)', number_format($report['summary']['total_revenue'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Gross Food Sales (Before Discounts) (MMK)', number_format($report['summary']['gross_food_sales'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Coupon Discounts (MMK)', number_format($report['summary']['discounts_given'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Net Food Sales (After Discounts) (MMK)', number_format($report['summary']['net_food_sales'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Delivery Fees (MMK)', number_format($report['summary']['delivery_fees'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Net Revenue (Excl. Tax) (MMK)', number_format($report['summary']['total_revenue'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Tax Collected (MMK)', number_format($report['summary']['tax_collected'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Total Billed (Incl. Tax) (MMK)', number_format($report['summary']['gross_billed'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Verified Paid (Incl. Tax) (MMK)', number_format($report['summary']['verified_paid'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Pending / Unverified (MMK)', number_format($report['summary']['pending_unverified'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Rejected / Refunded Orders (MMK)', number_format($report['summary']['rejected_refunded_total'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Posted Expenses (MMK)', number_format($report['summary']['expenses_total'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Total Orders (Active)', $report['summary']['total_orders']]));
         $writer->addRow(Row::fromValues(['Average Order Value (MMK)', number_format($report['summary']['average_order_value'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Completed Orders', $report['summary']['completed_orders']]));
-        $writer->addRow(Row::fromValues(['Completed Revenue (MMK)', number_format($report['summary']['completed_revenue'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Completed Revenue (Excl. Tax) (MMK)', number_format($report['summary']['completed_revenue'], 0, '.', '')]));
         $writer->addRow(Row::fromValues(['Cancelled Orders', $report['summary']['cancelled_orders']]));
         $writer->addRow(Row::fromValues([]));
 
@@ -69,12 +80,13 @@ class ReportController extends Controller
         $writer->addRow(Row::fromValues([]));
 
         $writer->addRow(Row::fromValues(['Order Details']));
-        $writer->addRow(Row::fromValues(['Order Number', 'Table', 'Status', 'Subtotal (MMK)', 'Created At']));
+        $writer->addRow(Row::fromValues(['Order Number', 'Table', 'Status', 'Tax (MMK)', 'Total (MMK)', 'Created At']));
         foreach ($report['orders'] as $order) {
             $writer->addRow(Row::fromValues([
                 $order->order_number,
                 $order->table?->name ? 'Table '.$order->table->name : 'Notice board / Walk-in',
                 ucfirst(str_replace('_', ' ', $order->status)),
+                number_format((float) ($order->tax_amount ?? 0), 0, '.', ''),
                 number_format((float) $order->subtotal, 0, '.', ''),
                 $order->created_at?->format('Y-m-d H:i:s') ?? '',
             ]));
@@ -176,15 +188,56 @@ class ReportController extends Controller
         $completedOrders = $orders->where('status', 'completed')->values();
         $cancelledOrders = $orders->where('status', 'cancelled')->values();
 
-        $totalRevenue = (float) $activeOrders->sum('subtotal');
+        $netOrderRevenue = static fn (Order $order): float => max(0.0, (float) $order->subtotal - (float) ($order->tax_amount ?? 0));
+        $orderGrossFood = static function (Order $order): float {
+            if ((float) ($order->items_subtotal ?? 0) > 0) {
+                return (float) $order->items_subtotal;
+            }
+
+            return (float) $order->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+        };
+
+        $grossFoodSales = (float) $activeOrders->sum($orderGrossFood);
+        $discountsGiven = (float) $activeOrders->sum(fn (Order $order) => (float) ($order->discount_amount ?? 0));
+        $netFoodSales = max(0.0, $grossFoodSales - $discountsGiven);
+        $deliveryFees = (float) $activeOrders->sum(fn (Order $order) => (float) ($order->delivery_fee ?? 0));
+        $totalRevenue = (float) $activeOrders->sum($netOrderRevenue);
+        $taxCollected = (float) $activeOrders->sum(fn (Order $order) => (float) ($order->tax_amount ?? 0));
+        $grossBilled = (float) $activeOrders->sum('subtotal');
         $totalOrders = $activeOrders->count();
 
+        $verifiedPaid = (float) $activeOrders
+            ->where('payment_status', 'verified')
+            ->sum('subtotal');
+        $pendingUnverified = (float) $orders
+            ->where('status', '!=', 'cancelled')
+            ->where('payment_status', 'pending')
+            ->sum('subtotal');
+        $rejectedRefundedTotal = (float) $orders
+            ->where('payment_status', 'rejected_refunded')
+            ->sum('subtotal');
+        $expensesTotal = (float) Expense::query()
+            ->where('status', 'posted')
+            ->whereDate('expense_date', '>=', $start->toDateString())
+            ->whereDate('expense_date', '<=', $end->toDateString())
+            ->sum('amount');
+
         $summary = [
+            'gross_food_sales' => $grossFoodSales,
+            'discounts_given' => $discountsGiven,
+            'net_food_sales' => $netFoodSales,
+            'delivery_fees' => $deliveryFees,
             'total_revenue' => $totalRevenue,
+            'tax_collected' => $taxCollected,
+            'gross_billed' => $grossBilled,
+            'verified_paid' => $verifiedPaid,
+            'pending_unverified' => $pendingUnverified,
+            'rejected_refunded_total' => $rejectedRefundedTotal,
+            'expenses_total' => $expensesTotal,
             'total_orders' => $totalOrders,
             'average_order_value' => $totalOrders > 0 ? $totalRevenue / $totalOrders : 0.0,
             'completed_orders' => $completedOrders->count(),
-            'completed_revenue' => (float) $completedOrders->sum('subtotal'),
+            'completed_revenue' => (float) $completedOrders->sum($netOrderRevenue),
             'cancelled_orders' => $cancelledOrders->count(),
         ];
 
@@ -265,7 +318,7 @@ class ReportController extends Controller
                 'label' => $label,
                 'short_label' => $shortLabel,
                 'orders_count' => $bucket->count(),
-                'revenue' => round((float) $bucket->sum('subtotal'), 2),
+                'revenue' => round((float) $bucket->sum(fn (Order $o) => max(0.0, (float) $o->subtotal - (float) ($o->tax_amount ?? 0))), 2),
             ];
 
             match ($period) {
@@ -289,7 +342,8 @@ class ReportController extends Controller
                 return [
                     'label' => $first?->created_at?->format($labelFormat) ?? 'Unknown',
                     'orders_count' => $group->count(),
-                    'revenue' => (float) $group->sum('subtotal'),
+                    'revenue' => (float) $group->sum(fn (Order $o) => max(0.0, (float) $o->subtotal - (float) ($o->tax_amount ?? 0))),
+                    'tax_collected' => (float) $group->sum(fn (Order $o) => (float) ($o->tax_amount ?? 0)),
                 ];
             })
             ->values()

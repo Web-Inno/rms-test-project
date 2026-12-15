@@ -326,15 +326,7 @@ class ReservationController extends Controller
             return $reservation->load('tables');
         });
 
-        AdminNotification::create([
-            'event_type' => 'reservation_pending',
-            'event_key' => "reservation_pending_{$reservation->id}",
-            'title' => "New Reservation {$reservation->booking_reference}",
-            'body' => "{$reservation->customer_name} ({$reservation->party_size} guests) requested {$reservation->tablesLabel()} on {$reservation->start_time->format('M j, g:i A')}.",
-            'url' => route('admin.reservations.show', $reservation),
-            'order_id' => null,
-            'play_sound' => true,
-        ]);
+        \App\Services\StaffNotificationService::notifyReservationPending($reservation);
 
         return redirect()
             ->route('reservations.show', $reservation->access_token)
