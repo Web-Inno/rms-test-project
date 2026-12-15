@@ -264,3 +264,36 @@ Route::middleware(['auth', AdminMiddleware::class])
     });
 
 require __DIR__ . '/auth.php';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
