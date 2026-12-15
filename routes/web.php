@@ -260,12 +260,6 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/batch', [UserController::class, 'batchDestroy'])->name('users.batch-destroy');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
-<<<<<<< HEAD
-
-        Route::get('/kitchen-display', [OrderController::class, 'kitchenDisplay'])->name('kitchen-display');
-
-=======
->>>>>>> 1f55e430938853b2c9133ed7cab2edbff5b327f8
     });
 
 require __DIR__ . '/auth.php';
