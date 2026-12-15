@@ -896,7 +896,6 @@
             loadPersistedNotifications();
             setInterval(loadPersistedNotifications, 5000);
 
-<<<<<<< HEAD
             // app.js is a deferred module, so Echo may not exist until DOMContentLoaded.
             const broadcastOrderChange = (payload) => {
                 document.dispatchEvent(new CustomEvent('admin:orders:changed', { detail: payload }));
@@ -911,35 +910,23 @@
                 const pusherConn = window.Echo.connector?.pusher?.connection;
                 let hasConnectedOnce = false;
                 if (pusherConn) {
+                    if (pusherConn.state === 'connected') {
+                        setWsStatus('Live', 'live');
+                        hasConnectedOnce = true;
+                    }
                     pusherConn.bind('connected', () => {
                         setWsStatus('Live', 'live');
                         if (hasConnectedOnce) {
                             loadPersistedNotifications();
                             broadcastOrderChange({ action: 'reconnected' });
-=======
-            const initEcho = () => {
-                if (window.Echo) {
-                    const pusherConn = window.Echo.connector?.pusher?.connection;
-                    let hasConnectedOnce = false;
-                    if (pusherConn) {
-                        if (pusherConn.state === 'connected') {
-                            setWsStatus('Live', 'live');
-                            hasConnectedOnce = true;
->>>>>>> 1f55e430938853b2c9133ed7cab2edbff5b327f8
                         }
-                        pusherConn.bind('connected', () => {
-                            setWsStatus('Live', 'live');
-                            if (hasConnectedOnce) {
-                                loadPersistedNotifications();
-                            }
-                            hasConnectedOnce = true;
-                        });
-                        pusherConn.bind('connecting', () => setWsStatus('Reconnecting...', 'warn'));
-                        pusherConn.bind('unavailable', () => setWsStatus('Offline', 'warn'));
-                        pusherConn.bind('disconnected', () => setWsStatus('Offline', 'warn'));
-                    }
+                        hasConnectedOnce = true;
+                    });
+                    pusherConn.bind('connecting', () => setWsStatus('Reconnecting...', 'warn'));
+                    pusherConn.bind('unavailable', () => setWsStatus('Offline', 'warn'));
+                    pusherConn.bind('disconnected', () => setWsStatus('Offline', 'warn'));
+                }
 
-<<<<<<< HEAD
                 window.Echo.private('admin.orders')
                     .listen('.order.created', handleIncomingOrderBroadcast)
                     .listen('.order.created', broadcastOrderChange)
@@ -953,19 +940,6 @@
                 document.addEventListener('DOMContentLoaded', connectAdminRealtime);
             } else {
                 connectAdminRealtime();
-=======
-                    window.Echo.private('admin.orders')
-                        .listen('.order.created', handleIncomingOrderBroadcast);
-                } else {
-                    setWsStatus('WS Not Configured', 'neutral');
-                }
-            };
-
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', initEcho);
-            } else {
-                initEcho();
->>>>>>> 1f55e430938853b2c9133ed7cab2edbff5b327f8
             }
 
             window.rmSubscribeAdminReload = (subscriptions) => {

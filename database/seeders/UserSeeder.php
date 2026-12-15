@@ -26,6 +26,17 @@ class UserSeeder extends Seeder
             'email' => 'khanthtalju2004@gmail.com'
         ]);
 
+        $admin->name = 'Min Khant Zaw';
+        $admin->password = Hash::make('admin123');
+        $admin->role = 'admin';
+        $admin->email_verified_at = now();
+        $admin->save();
+
+         // Admin Account
+        $admin = User::firstOrNew([
+            'email' => 'admin@gmail.com'
+        ]);
+
         $admin->name = 'Test Admin';
         $admin->password = Hash::make('admin123');
         $admin->role = 'admin';

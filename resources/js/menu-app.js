@@ -111,6 +111,9 @@ function initMenuApp() {
     const mmqrSectionEl = root.querySelector('[data-cart-mmqr-section]');
     const customerFieldsEl = root.querySelector('[data-cart-customer-fields]');
     const addressWrapperEl = root.querySelector('[data-cart-address-wrapper]');
+    const deliveryAreaEl = root.querySelector('[data-cart-delivery-area-id]');
+    const deliveryEnabled = (cartPanelEl?.dataset.deliveryEnabled ?? '1') !== '0';
+    const hasDeliveryAreas = (cartPanelEl?.dataset.hasDeliveryAreas ?? '0') === '1';
     const minDeliveryHintEl = root.querySelector('[data-cart-min-delivery-hint]');
 
     const ACTIVE_OPT_CLASS = 'flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition';
@@ -612,13 +615,54 @@ function initMenuApp() {
             if (submitBtn) submitBtn.disabled = !hasItems || !storeIsOpen;
             if (!hasItems) setCartStep(1);
         });
+
+        root.querySelectorAll('[data-cart-action-wrap]').forEach((wrap) => {
+            const id = Number(wrap.dataset.menuId);
+            const item = cart.find((entry) => entry.id === id);
+            const qty = item ? item.quantity : 0;
+            const menu = menuMap.get(id);
+            const stockQty = menu && menu.stock_quantity !== null && menu.stock_quantity !== undefined
+                ? Number(menu.stock_quantity)
+                : null;
+
+            const addBtn = wrap.querySelector('[data-action="add-to-cart"]');
+            const qtyCtrl = wrap.querySelector('[data-card-qty-control]');
+            const qtyVal = wrap.querySelector('[data-card-qty-value]');
+            const incBtn = wrap.querySelector('[data-cart-inc]');
+
+            if (qty > 0) {
+                addBtn?.classList.add('hidden');
+                qtyCtrl?.classList.remove('hidden');
+                qtyCtrl?.classList.add('flex');
+                if (qtyVal) qtyVal.textContent = String(qty);
+                if (incBtn) incBtn.disabled = stockQty !== null && qty >= stockQty;
+            } else {
+                addBtn?.classList.remove('hidden');
+                qtyCtrl?.classList.add('hidden');
+                qtyCtrl?.classList.remove('flex');
+            }
+        });
     }
 
     function addToCart(menuId) {
         const menu = menuMap.get(Number(menuId));
         if (!menu || !menu.is_available) return;
 
+        const stockQty = menu.stock_quantity !== null && menu.stock_quantity !== undefined
+            ? Number(menu.stock_quantity)
+            : null;
+        if (stockQty !== null && stockQty <= 0) {
+            showToast(`${menu.name} is currently out of stock.`);
+            return;
+        }
+
         const existing = cart.find((item) => item.id === Number(menu.id));
+        const nextQty = (existing ? existing.quantity : 0) + 1;
+        if (stockQty !== null && nextQty > stockQty) {
+            showToast(`Only ${stockQty} ${menu.name} available in stock.`);
+            return;
+        }
+
         if (existing) {
             existing.quantity += 1;
         } else {
@@ -640,6 +684,15 @@ function initMenuApp() {
         const id = Number(menuId);
         const index = cart.findIndex((item) => item.id === id);
         if (index === -1) return;
+
+        const menu = menuMap.get(id);
+        const stockQty = menu && menu.stock_quantity !== null && menu.stock_quantity !== undefined
+            ? Number(menu.stock_quantity)
+            : null;
+        if (delta > 0 && stockQty !== null && cart[index].quantity + delta > stockQty) {
+            showToast(`Only ${stockQty} ${cart[index].name} available in stock.`);
+            return;
+        }
 
         cart[index].quantity += delta;
         if (cart[index].quantity <= 0) {
