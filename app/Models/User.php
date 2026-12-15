@@ -47,8 +47,28 @@ class User extends Authenticatable
         ];
     }
 
+    public const STAFF_ROLES = ['admin', 'manager', 'cashier', 'accountant'];
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * @param  array<int, string>  $roles
+     */
+    public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    public function canManageAccounting(): bool
+    {
+        return $this->hasAnyRole(['admin', 'manager', 'accountant']);
+    }
+
+    public function canCollectPayments(): bool
+    {
+        return $this->hasAnyRole(['admin', 'manager', 'cashier']);
     }
 }

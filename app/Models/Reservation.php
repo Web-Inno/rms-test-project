@@ -118,6 +118,11 @@ class Reservation extends Model
         return $this->belongsToMany(Table::class, 'reservation_tables')->withTimestamps();
     }
 
+    public function mealVouchers()
+    {
+        return $this->hasMany(CustomerCoupon::class, 'reservation_id');
+    }
+
     public function tablesLabel(): string
     {
         $assigned = $this->relationLoaded('tables')

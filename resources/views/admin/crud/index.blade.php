@@ -109,7 +109,48 @@
                 </div>
             @endif
 
-            @if ($resource !== 'orders')
+            @if ($resource === 'orders')
+                <button
+                    type="button"
+                    id="orders-project-kitchen-btn"
+                    data-kitchen-url="{{ route('admin.kitchen-display') }}"
+                    class="admin-btn-primary h-auto px-4 py-2.5 text-sm"
+                    title="Open Kitchen Display on secondary monitor or new window"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V5z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 20h8M12 16v4" />
+                    </svg>
+                    Project Kitchen Monitor
+                </button>
+                <script>
+                    document.getElementById('orders-project-kitchen-btn')?.addEventListener('click', async function () {
+                        const baseUrl = this.dataset.kitchenUrl;
+                        if (!baseUrl) return;
+
+                        if (typeof window.getScreenDetails === 'function') {
+                            try {
+                                const details = await window.getScreenDetails();
+                                const external = details.screens.find((s) => s !== details.currentScreen);
+                                if (external) {
+                                    const features = `popup=yes,left=${external.availLeft},top=${external.availTop},width=${external.availWidth},height=${external.availHeight}`;
+                                    const url = new URL(baseUrl, window.location.origin);
+                                    url.searchParams.set('projected', '1');
+                                    const win = window.open(url.toString(), 'restoKitchenMonitor', features);
+                                    if (win) {
+                                        win.focus();
+                                        return;
+                                    }
+                                }
+                            } catch (err) {
+                                // Permission denied or single screen; fall back to opening a new tab/window.
+                            }
+                        }
+
+                        window.open(baseUrl, 'restoKitchenMonitor', 'noopener');
+                    });
+                </script>
+            @else
                 <a href="{{ route("admin.{$resource}.create") }}" class="admin-btn-primary h-auto px-4 py-2.5 text-sm">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -451,23 +492,62 @@
                                                 </div>
                                             </div>
                                         @elseif ($resource === 'orders' && $key === 'status')
+                                            @php
+                                                $orderStatusOptions = [
+                                                    'pending' => 'Pending',
+                                                    'in_progress' => 'In progress',
+                                                    'out_for_delivery' => 'Out for delivery',
+                                                    'completed' => 'Completed',
+                                                    'cancelled' => 'Cancelled',
+                                                ];
+                                                $orderStatusClass = $record->status === 'completed'
+                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                    : ($record->status === 'out_for_delivery'
+                                                        ? 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900/50 dark:bg-purple-950/60 dark:text-purple-300'
+                                                        : ($record->status === 'in_progress'
+                                                            ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/60 dark:text-blue-300'
+                                                            : ($record->status === 'cancelled'
+                                                                ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/60 dark:text-red-300'
+                                                                : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-300')));
+                                            @endphp
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <form method="POST" action="{{ route('admin.orders.status', $record->id) }}">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <label for="order-status-{{ $record->id }}" class="sr-only">Order status</label>
-                                                    <select
-                                                        id="order-status-{{ $record->id }}"
-                                                        name="status"
-                                                        onchange="this.form.submit()"
-                                                        class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none transition {{ $record->status === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300' : ($record->status === 'out_for_delivery' ? 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900/50 dark:bg-purple-950/60 dark:text-purple-300' : ($record->status === 'in_progress' ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/60 dark:text-blue-300' : ($record->status === 'cancelled' ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/60 dark:text-red-300' : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-300'))) }}"
-                                                    >
-                                                        <option value="pending" @selected($record->status === 'pending')>Pending</option>
-                                                        <option value="in_progress" @selected($record->status === 'in_progress')>In progress</option>
-                                                        <option value="out_for_delivery" @selected($record->status === 'out_for_delivery')>Out for delivery</option>
-                                                        <option value="completed" @selected($record->status === 'completed')>Completed</option>
-                                                        <option value="cancelled" @selected($record->status === 'cancelled')>Cancelled</option>
-                                                    </select>
+                                                    <div class="relative" data-orange-select>
+                                                        <input type="hidden" name="status" value="{{ $record->status }}" data-orange-select-input>
+                                                        <button
+                                                            type="button"
+                                                            aria-label="Order status"
+                                                            aria-haspopup="listbox"
+                                                            aria-expanded="false"
+                                                            data-orange-select-trigger
+                                                            class="inline-flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none transition hover:border-orange-300 focus:ring-2 focus:ring-orange-500/20 {{ $orderStatusClass }}"
+                                                        >
+                                                            <span>{{ $orderStatusOptions[$record->status] ?? ucfirst(str_replace('_', ' ', (string) $record->status)) }}</span>
+                                                            <svg class="h-3.5 w-3.5 shrink-0 opacity-75 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                                            </svg>
+                                                        </button>
+                                                        <div
+                                                            role="listbox"
+                                                            data-orange-select-menu
+                                                            class="absolute left-0 z-50 mt-1.5 hidden min-w-[160px] rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
+                                                        >
+                                                            @foreach ($orderStatusOptions as $optVal => $optLabel)
+                                                                @php $isOptActive = $record->status === $optVal; @endphp
+                                                                <button
+                                                                    type="button"
+                                                                    role="option"
+                                                                    data-orange-select-option="{{ $optVal }}"
+                                                                    aria-selected="{{ $isOptActive ? 'true' : 'false' }}"
+                                                                    class="{{ ! $loop->first ? 'mt-0.5 ' : '' }}flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition {{ $isOptActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
+                                                                >
+                                                                    <span>{{ $optLabel }}</span>
+                                                                </button>
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
                                                 </form>
                                                 @if ($record->status === 'pending' && ($record->payment_method ?? 'mmqr') !== 'cash' && $record->payment_status === 'pending')
                                                     <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}">
@@ -701,7 +781,11 @@
             const closeAll = (except = null) => {
                 dropdowns.forEach((dd) => {
                     if (dd === except) return;
-                    dd.querySelector('[data-orange-select-menu]')?.classList.add('hidden');
+                    const menu = dd._orangeMenu || dd.querySelector('[data-orange-select-menu]');
+                    if (menu) {
+                        menu.classList.add('hidden');
+                        if (menu.parentElement !== dd) dd.appendChild(menu);
+                    }
                     dd.querySelector('[data-orange-select-trigger]')?.setAttribute('aria-expanded', 'false');
                     dd.querySelector('[data-orange-select-chevron]')?.classList.remove('rotate-180');
                 });
@@ -710,6 +794,7 @@
             dropdowns.forEach((dd) => {
                 const trigger = dd.querySelector('[data-orange-select-trigger]');
                 const menu = dd.querySelector('[data-orange-select-menu]');
+                dd._orangeMenu = menu;
                 const input = dd.querySelector('[data-orange-select-input]');
                 const chevron = dd.querySelector('[data-orange-select-chevron]');
                 const form = dd.closest('form');
@@ -718,12 +803,32 @@
                     e.stopPropagation();
                     const isOpen = !menu.classList.contains('hidden');
                     closeAll(dd);
-                    menu.classList.toggle('hidden', isOpen);
-                    trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
-                    chevron?.classList.toggle('rotate-180', !isOpen);
+                    if (isOpen) {
+                        menu.classList.add('hidden');
+                        if (menu.parentElement !== dd) dd.appendChild(menu);
+                        trigger.setAttribute('aria-expanded', 'false');
+                        chevron?.classList.remove('rotate-180');
+                        return;
+                    }
+
+                    document.body.appendChild(menu);
+                    menu.style.position = 'fixed';
+                    menu.style.zIndex = '9999';
+                    menu.classList.remove('hidden');
+
+                    const rect = trigger.getBoundingClientRect();
+                    menu.style.left = `${rect.left}px`;
+                    menu.style.right = 'auto';
+                    menu.style.minWidth = `${Math.max(rect.width, 150)}px`;
+                    const menuHeight = menu.offsetHeight || 180;
+                    const openAbove = rect.bottom + 6 + menuHeight > window.innerHeight && rect.top > menuHeight;
+                    menu.style.top = openAbove ? `${rect.top - menuHeight - 6}px` : `${rect.bottom + 6}px`;
+
+                    trigger.setAttribute('aria-expanded', 'true');
+                    chevron?.classList.add('rotate-180');
                 });
 
-                dd.querySelectorAll('[data-orange-select-option]').forEach((optBtn) => {
+                menu?.querySelectorAll('[data-orange-select-option]').forEach((optBtn) => {
                     optBtn.addEventListener('click', () => {
                         if (input) input.value = optBtn.dataset.orangeSelectOption ?? '';
                         form?.submit();

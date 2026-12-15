@@ -85,32 +85,68 @@
                 </div>
 
                 @if ($order->rejection_reason)
-                    <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+                    <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300">
                         <span class="font-semibold">Notice:</span> {{ $order->rejection_reason }}
                     </div>
                 @endif
 
-                <ul class="mt-4 divide-y divide-stone-100 text-sm text-stone-700">
+                <ul class="mt-4 divide-y divide-stone-200/70 text-sm text-stone-800 dark:divide-stone-700/70 dark:text-stone-100">
                     @foreach ($order->items as $item)
-                        <li class="flex justify-between gap-3 py-2">
-                            <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Menu item' }}</span>
-                            <span class="font-medium">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
+                        <li class="flex justify-between gap-3 py-2.5">
+                            <span class="font-medium text-stone-800 dark:text-stone-100">
+                                {{ $item->quantity }} × {{ $item->menu?->name ?? 'Menu item' }}
+                                <span class="ml-1 text-xs font-normal text-stone-500 dark:text-stone-300">({{ number_format((float) $item->unit_price, 0) }} MMK each)</span>
+                            </span>
+                            <span class="font-semibold text-stone-900 dark:text-white">{{ number_format((float) $item->unit_price * $item->quantity, 0) }} MMK</span>
                         </li>
                     @endforeach
                 </ul>
 
-                <div class="mt-4 space-y-1 border-t border-stone-200 pt-3 text-sm">
+                @php
+                    $lookupItemsSubtotal = (float) ($order->items_subtotal ?? 0) > 0
+                        ? (float) $order->items_subtotal
+                        : (float) $order->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+                @endphp
+
+                <div class="mt-4 space-y-1.5 border-t border-stone-200 pt-3 text-sm dark:border-stone-700/70">
+                    <div class="flex justify-between text-stone-600 dark:text-stone-200">
+                        <span>Subtotal</span>
+                        <span class="font-medium">{{ number_format($lookupItemsSubtotal, 0) }} MMK</span>
+                    </div>
+                    @if ((float) $order->discount_amount > 0)
+                        <div class="flex justify-between text-emerald-700 dark:text-emerald-400">
+                            <span>Discount</span>
+                            <span>-{{ number_format((float) $order->discount_amount, 0) }} MMK</span>
+                        </div>
+                    @endif
                     @if ((float) $order->delivery_fee > 0)
-                        <div class="flex justify-between text-stone-600">
+                        <div class="flex justify-between text-stone-600 dark:text-stone-200">
                             <span>Delivery fee</span>
                             <span>{{ number_format((float) $order->delivery_fee, 0) }} MMK</span>
                         </div>
                     @endif
-                    <div class="flex justify-between font-bold text-stone-900">
+                    @if ((float) ($order->tax_amount ?? 0) > 0)
+                        <div class="flex justify-between text-stone-600 dark:text-stone-200">
+                            <span>Tax ({{ number_format((float) $order->tax_rate, 2) }}%)</span>
+                            <span>{{ number_format((float) $order->tax_amount, 0) }} MMK</span>
+                        </div>
+                    @endif
+                    <div class="flex justify-between pt-1 text-base font-bold text-stone-900 dark:text-white">
                         <span>Total</span>
-                        <span class="text-orange-600">{{ number_format((float) $order->subtotal, 0) }} MMK</span>
+                        <span class="text-orange-600 dark:text-orange-400">{{ number_format((float) $order->subtotal, 0) }} MMK</span>
                     </div>
                 </div>
+
+                @if ($order->receipt)
+                    <div class="mt-4 flex items-center justify-end border-t border-stone-100 pt-3">
+                        <a
+                            href="{{ route('orders.receipt', array_filter(['order' => $order->order_number, 'phone' => $phone])) }}"
+                            class="inline-flex items-center rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800"
+                        >
+                            View / Print Receipt ({{ $order->receipt->receipt_number }})
+                        </a>
+                    </div>
+                @endif
             </section>
         @endif
         @if ($order)
@@ -124,5 +160,29 @@
                 })();
             </script>
         @endif
+        <script>
+            (() => {
+                try {
+                    const recent = JSON.parse(window.localStorage.getItem('restomenu_recent_orders') || '[]');
+                    if (!Array.isArray(recent) || recent.length === 0) return;
+
+                    const orderInput = document.getElementById('lookup-order-number');
+                    const phoneInput = document.getElementById('lookup-phone');
+                    const currentOrder = (orderInput?.value || '').trim().toUpperCase();
+                    const matched = currentOrder
+                        ? recent.find((o) => o && String(o.order_number || '').toUpperCase() === currentOrder)
+                        : recent[0];
+
+                    if (!matched) return;
+
+                    if (orderInput && !orderInput.value && matched.order_number) {
+                        orderInput.value = String(matched.order_number);
+                    }
+                    if (phoneInput && !phoneInput.value && matched.customer_phone) {
+                        phoneInput.value = String(matched.customer_phone);
+                    }
+                } catch {}
+            })();
+        </script>
     </main>
 </x-menu-layout>

@@ -76,6 +76,8 @@ class SettingsController extends Controller
             'qrPath' => Setting::paymentQrPath(),
             'walletPhone' => Setting::paymentWalletPhone(),
             'walletAccountName' => Setting::paymentWalletAccountName(),
+            'taxEnabled' => Setting::isTaxEnabled(),
+            'taxRate' => Setting::taxRate(),
         ]);
     }
 
@@ -98,6 +100,21 @@ class SettingsController extends Controller
         return redirect()
             ->route('admin.settings.payments')
             ->with('success', 'Mobile wallet account details updated successfully.');
+    }
+
+    public function updatePaymentsTax(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'tax_enabled' => ['nullable', 'boolean'],
+            'tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        Setting::setValue(Setting::TAX_ENABLED_KEY, $request->boolean('tax_enabled') ? '1' : '0');
+        Setting::setValue(Setting::TAX_RATE_KEY, number_format((float) $data['tax_rate'], 2, '.', ''));
+
+        return redirect()
+            ->route('admin.settings.payments')
+            ->with('success', 'Order tax settings updated successfully.');
     }
 
     public function operations(): View

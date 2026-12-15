@@ -166,18 +166,35 @@
                         @endforeach
                     </ul>
                     @php
-                        $itemsSubtotal = $record->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+                        $itemsSubtotal = (float) ($record->items_subtotal ?? 0) > 0
+                            ? (float) $record->items_subtotal
+                            : $record->items->sum(fn ($item) => (float) $item->unit_price * (int) $item->quantity);
+                        $discountAmount = (float) ($record->discount_amount ?? 0);
                         $deliveryFee = (float) ($record->delivery_fee ?? 0);
+                        $taxAmount = (float) ($record->tax_amount ?? 0);
+                        $taxRate = (float) ($record->tax_rate ?? 0);
                     @endphp
                     <div class="mt-3 space-y-1.5 border-t border-stone-200/70 pt-3 text-sm dark:border-stone-700/60">
                         <p class="flex justify-between text-slate-600 dark:text-slate-300">
                             <span>Items Subtotal</span>
                             <span class="font-medium">{{ number_format($itemsSubtotal, 0) }} MMK</span>
                         </p>
+                        @if ($discountAmount > 0)
+                            <p class="flex justify-between text-emerald-600 dark:text-emerald-400">
+                                <span>Coupon Discount</span>
+                                <span class="font-medium">-{{ number_format($discountAmount, 0) }} MMK</span>
+                            </p>
+                        @endif
                         @if ($deliveryFee > 0 || $record->order_type === 'delivery')
                             <p class="flex justify-between text-slate-600 dark:text-slate-300">
                                 <span>Delivery Fee</span>
                                 <span class="font-medium">{{ number_format($deliveryFee, 0) }} MMK</span>
+                            </p>
+                        @endif
+                        @if ($taxAmount > 0 || $taxRate > 0)
+                            <p class="flex justify-between text-slate-600 dark:text-slate-300">
+                                <span>Tax ({{ number_format($taxRate, 2) }}%)</span>
+                                <span class="font-medium">{{ number_format($taxAmount, 0) }} MMK</span>
                             </p>
                         @endif
                         <p class="flex justify-between pt-1 text-base font-bold text-stone-900 dark:text-white">
@@ -185,6 +202,14 @@
                             <span class="text-orange-600 dark:text-orange-400">{{ number_format((float) $record->subtotal, 0) }} MMK</span>
                         </p>
                     </div>
+                    @if ($record->receipt)
+                        <div class="mt-3 flex items-center justify-between border-t border-stone-200/70 pt-3 text-xs dark:border-stone-700/60">
+                            <span class="font-mono text-slate-600 dark:text-slate-300">Receipt: {{ $record->receipt->receipt_number }}</span>
+                            <a href="{{ route('admin.orders.receipt', $record->id) }}" target="_blank" class="inline-flex items-center rounded-lg bg-stone-900 px-3 py-1.5 font-semibold text-white hover:bg-stone-800 dark:bg-orange-500 dark:hover:bg-orange-600">
+                                View / Print Receipt
+                            </a>
+                        </div>
+                    @endif
                 </section>
             @endif
 
@@ -320,10 +345,13 @@
                                     $selectOptions = ($field['nullable'] ?? false)
                                         ? (['' => 'No table'] + $field['options'])
                                         : $field['options'];
-                                    $selectedOptLabel = $selectOptions[$value] ?? (reset($selectOptions) ?: 'Select...');
+                                    $selectedOptValue = array_key_exists((string) $value, $selectOptions)
+                                        ? (string) $value
+                                        : (string) (array_key_first($selectOptions) ?? '');
+                                    $selectedOptLabel = $selectOptions[$selectedOptValue] ?? 'Select...';
                                 @endphp
                                 <div class="relative" data-admin-orange-select>
-                                    <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}" data-os-input>
+                                    <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $selectedOptValue }}" data-os-input>
                                     <button
                                         type="button"
                                         data-os-trigger
@@ -344,7 +372,7 @@
                                                         type="button"
                                                         data-os-option="{{ $optionValue }}"
                                                         data-os-option-label="{{ $optionLabel }}"
-                                                        class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition {{ (string) $value === (string) $optionValue ? 'bg-orange-500 font-semibold text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
+                                                        class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition {{ $selectedOptValue === (string) $optionValue ? 'bg-orange-500 font-semibold text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
                                                     >
                                                         <span>{{ $optionLabel }}</span>
                                                     </button>

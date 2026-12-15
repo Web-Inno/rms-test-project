@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Events\AdminNotificationCreated;
 use App\Events\NewOrderPlaced;
 use App\Models\AdminNotification;
 use App\Models\AdminNotificationRead;
 use App\Models\Menu;
 use App\Models\Order;
+use App\Models\Reservation;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserNotificationPreference;
@@ -24,7 +26,7 @@ class StaffNotificationService
         bool $playSound = false,
     ): void {
         DB::afterCommit(function () use ($orderId, $eventType, $eventKey, $title, $body, $url, $playSound) {
-            AdminNotification::firstOrCreate(
+            $notification = AdminNotification::firstOrCreate(
                 ['event_key' => $eventKey],
                 [
                     'order_id' => $orderId,
@@ -35,6 +37,14 @@ class StaffNotificationService
                     'play_sound' => $playSound,
                 ]
             );
+
+            if ($notification->wasRecentlyCreated) {
+                try {
+                    event(AdminNotificationCreated::fromNotification($notification));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
         });
     }
 
@@ -142,6 +152,21 @@ class StaffNotificationService
             $title,
             $body,
             route('admin.menus.edit', $menu->id),
+            true,
+        );
+    }
+
+    public static function notifyReservationPending(Reservation $reservation): void
+    {
+        $reservation->loadMissing('tables');
+
+        self::recordAfterCommit(
+            null,
+            'reservation_pending',
+            "reservation_pending_{$reservation->id}",
+            "New Reservation {$reservation->booking_reference}",
+            "{$reservation->customer_name} ({$reservation->party_size} guests) requested {$reservation->tablesLabel()} on {$reservation->start_time->format('M j, g:i A')}.",
+            route('admin.reservations.show', $reservation),
             true,
         );
     }

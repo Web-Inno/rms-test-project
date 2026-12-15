@@ -218,6 +218,69 @@
                 </form>
             @endif
         </section>
+
+        @if (in_array($reservation->status, [\App\Models\Reservation::STATUS_CONFIRMED, \App\Models\Reservation::STATUS_SEATED], true) || $reservation->mealVouchers->isNotEmpty())
+            <section class="admin-glass-card p-5 space-y-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Meal Vouchers</h2>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        Vouchers apply to the guest's meal order (before tax), never to the reservation deposit.
+                    </p>
+                </div>
+
+                @if ($reservation->mealVouchers->isNotEmpty())
+                    <ul class="divide-y divide-stone-200/70 text-sm dark:divide-stone-800">
+                        @foreach ($reservation->mealVouchers as $voucher)
+                            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                                <div>
+                                    <span class="font-mono font-bold text-stone-900 dark:text-white">{{ $voucher->coupon_code }}</span>
+                                    <span class="ml-2 text-xs text-slate-600 dark:text-slate-300">
+                                        {{ $voucher->discount_type === 'percentage' ? number_format((float) $voucher->discount_value, 0).'%' : number_format((float) $voucher->discount_value, 0).' MMK' }} off
+                                    </span>
+                                </div>
+                                <span class="text-xs font-semibold {{ $voucher->used_at ? 'text-emerald-600' : 'text-amber-600' }}">
+                                    {{ $voucher->used_at ? 'Redeemed' : 'Unused' }}
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                @if (in_array($reservation->status, [\App\Models\Reservation::STATUS_CONFIRMED, \App\Models\Reservation::STATUS_SEATED], true))
+                    <form method="POST" action="{{ route('admin.reservations.meal-voucher', $reservation) }}" class="grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2 lg:grid-cols-5 dark:border-stone-800">
+                        @csrf
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Type</label>
+                            <select name="discount_type" class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-800">
+                                <option value="percentage">Percentage (%)</option>
+                                <option value="fixed">Fixed (MMK)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Value</label>
+                            <input type="number" step="0.01" min="0.01" name="discount_value" required placeholder="e.g. 10" class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-800">
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Min Order (MMK)</label>
+                            <input type="number" step="0.01" min="0" name="minimum_order_amount" value="0" class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-800">
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Valid Days</label>
+                            <input type="number" min="1" max="365" name="validity_days" value="7" required class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-800">
+                        </div>
+                        <div class="flex flex-col justify-end gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                                <input type="checkbox" name="restrict_to_reservation" value="1" checked class="rounded border-stone-300 text-orange-500">
+                                <span>Lock to this reservation</span>
+                            </label>
+                            <button type="submit" class="admin-btn-primary justify-center py-2 text-xs">
+                                Issue Meal Voucher
+                            </button>
+                        </div>
+                    </form>
+                @endif
+            </section>
+        @endif
     </div>
 
     <script>

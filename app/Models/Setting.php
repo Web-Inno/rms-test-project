@@ -18,6 +18,8 @@ class Setting extends Model
     public const DELIVERY_ENABLED_KEY = 'delivery_enabled';
     public const DELIVERY_FEE_KEY = 'delivery_fee';
     public const MIN_DELIVERY_ORDER_KEY = 'min_delivery_order';
+    public const TAX_ENABLED_KEY = 'tax_enabled';
+    public const TAX_RATE_KEY = 'tax_rate';
     public const NOTIFICATION_SOUND_ENABLED_KEY = 'notification_sound_enabled';
     public const DEFAULT_NOTIFICATION_SOUND_KEY = 'default_notification_sound';
     public const DEFAULT_ORDER_SOUND_KEY = 'default_order_notification_sound';
@@ -191,6 +193,23 @@ class Setting extends Model
         return max(0.0, (float) static::getValue(self::MIN_DELIVERY_ORDER_KEY, '0'));
     }
 
+    public static function isTaxEnabled(): bool
+    {
+        return static::getValue(self::TAX_ENABLED_KEY, '0') === '1';
+    }
+
+    public static function taxRate(): float
+    {
+        $rate = (float) static::getValue(self::TAX_RATE_KEY, '0');
+
+        return max(0.0, min(100.0, round($rate, 2)));
+    }
+
+    public static function effectiveTaxRate(): float
+    {
+        return static::isTaxEnabled() ? static::taxRate() : 0.0;
+    }
+
     public static function notificationSoundEnabled(): bool
     {
         return static::getValue(self::NOTIFICATION_SOUND_ENABLED_KEY, '1') === '1';
@@ -258,6 +277,11 @@ class Setting extends Model
         $path = static::siteLogoPath();
 
         return $path ? asset('storage/'.ltrim($path, '/')) : null;
+    }
+
+    public static function faviconUrl(): string
+    {
+        return static::siteLogoUrl() ?? asset('favicon.svg');
     }
 
     public static function contactPhone(): ?string

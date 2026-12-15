@@ -96,6 +96,8 @@ function initMenuApp() {
     const storeIsOpen = (cartPanelEl?.dataset.storeOpen ?? '1') === '1';
     const configuredDeliveryFee = Math.max(0, Number(cartPanelEl?.dataset.deliveryFee || 0));
     const configuredMinDeliveryOrder = Math.max(0, Number(cartPanelEl?.dataset.minDeliveryOrder || 0));
+    const configuredTaxEnabled = (cartPanelEl?.dataset.taxEnabled ?? '0') === '1';
+    const configuredTaxRate = Math.max(0, Number(cartPanelEl?.dataset.taxRate || 0));
 
     const orderTypeEl = root.querySelector('[data-cart-order-type]');
     const paymentMethodEl = root.querySelector('[data-cart-payment-method]');
@@ -277,6 +279,12 @@ function initMenuApp() {
     const categoryDropdownEmpty = document.getElementById('category-dropdown-empty');
     const categoryDropdownOptions = Array.from(root.querySelectorAll('[data-category-option]'));
 
+    const sortDropdown = document.getElementById('sort-dropdown');
+    const sortDropdownTrigger = document.getElementById('sort-dropdown-trigger');
+    const sortDropdownLabel = document.getElementById('sort-dropdown-label');
+    const sortDropdownPanel = document.getElementById('sort-dropdown-panel');
+    const sortDropdownOptions = Array.from(root.querySelectorAll('[data-sort-option]'));
+
     const mobileCategoryTrigger = document.getElementById('mobile-category-trigger');
     const mobileCategorySidebar = document.getElementById('mobile-category-sidebar');
 
@@ -359,6 +367,7 @@ function initMenuApp() {
 
     function openCategoryDropdown() {
         if (!categoryDropdownPanel) return;
+        closeSortDropdown();
         categoryDropdownPanel.classList.remove('hidden');
         if (categoryDropdownTrigger) {
             categoryDropdownTrigger.setAttribute('aria-expanded', 'true');
@@ -375,6 +384,43 @@ function initMenuApp() {
         categoryDropdownPanel.classList.add('hidden');
         if (categoryDropdownTrigger) {
             categoryDropdownTrigger.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function openSortDropdown() {
+        if (!sortDropdownPanel) return;
+        closeCategoryDropdown();
+        sortDropdownPanel.classList.remove('hidden');
+        if (sortDropdownTrigger) {
+            sortDropdownTrigger.setAttribute('aria-expanded', 'true');
+        }
+    }
+
+    function closeSortDropdown() {
+        if (!sortDropdownPanel || sortDropdownPanel.classList.contains('hidden')) return;
+        sortDropdownPanel.classList.add('hidden');
+        if (sortDropdownTrigger) {
+            sortDropdownTrigger.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function applySortSelection(sortValue, sortLabel) {
+        const nextSort = sortValue || 'newest';
+        if (sortSelect) {
+            sortSelect.value = nextSort;
+        }
+        if (sortDropdownLabel && sortLabel) {
+            sortDropdownLabel.textContent = sortLabel;
+        }
+        sortDropdownOptions.forEach((btn) => {
+            const isSelected = (btn.dataset.sortOption || '') === nextSort;
+            btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            btn.className = isSelected
+                ? 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 bg-orange-500 text-white'
+                : 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-600 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
+        });
+        if (sortSelect) {
+            sortSelect.dispatchEvent(new Event('change'));
         }
     }
 
@@ -406,11 +452,11 @@ function initMenuApp() {
                 btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
                 btn.className = isSelected
                     ? 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 bg-orange-500 text-white'
-                    : 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-700 hover:bg-orange-50 hover:text-orange-700';
+                    : 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-600 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
             } else if (btn.closest('#mobile-category-sidebar')) {
                 btn.className = isSelected
                     ? 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 bg-orange-500 text-white'
-                    : 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-700 hover:bg-orange-50 hover:text-orange-700';
+                    : 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-600 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-stone-800 dark:hover:text-orange-400';
             }
         });
 
@@ -574,7 +620,13 @@ function initMenuApp() {
             }
         }
 
-        const finalTotal = Math.max(0, totalPrice - couponDiscount) + deliveryFee;
+        const discountedFood = Math.max(0, totalPrice - couponDiscount);
+        const taxableAmount = discountedFood + deliveryFee;
+        const effectiveTaxRate = configuredTaxEnabled && configuredTaxRate > 0 ? configuredTaxRate : 0;
+        const taxAmount = effectiveTaxRate > 0
+            ? Math.round(((taxableAmount * effectiveTaxRate) / 100 + Number.EPSILON) * 100) / 100
+            : 0;
+        const finalTotal = taxableAmount + taxAmount;
 
         cartContainers.forEach((container) => {
             const itemsEl = container.querySelector('[data-cart-items]');
@@ -585,6 +637,9 @@ function initMenuApp() {
             const qrAmountEl = container.querySelector('[data-cart-qr-amount]');
             const discountRowEl = container.querySelector('[data-cart-discount-row]');
             const discountAmountEl = container.querySelector('[data-cart-discount-amount]');
+            const taxRowEl = container.querySelector('[data-cart-tax-row]');
+            const taxLabelEl = container.querySelector('[data-cart-tax-label]');
+            const taxAmountEl = container.querySelector('[data-cart-tax-amount]');
             const checkoutFieldsEl = container.querySelector('[data-checkout-fields]');
             const badgeEl = container.querySelector('[data-cart-count-badge]');
             const clearBtn = container.querySelector('[data-cart-clear]');
@@ -605,6 +660,17 @@ function initMenuApp() {
 
             if (discountAmountEl) {
                 discountAmountEl.textContent = `-${formatPrice(couponDiscount)}`;
+            }
+            if (taxRowEl) {
+                const showTax = hasItems && effectiveTaxRate > 0;
+                taxRowEl.classList.toggle('hidden', !showTax);
+                taxRowEl.classList.toggle('flex', showTax);
+            }
+            if (taxLabelEl) {
+                taxLabelEl.textContent = `Tax (${effectiveTaxRate}%)`;
+            }
+            if (taxAmountEl) {
+                taxAmountEl.textContent = formatPrice(taxAmount);
             }
             if (priceEl) priceEl.textContent = formatPrice(finalTotal);
             if (qrAmountEl) qrAmountEl.textContent = formatPrice(finalTotal);
@@ -724,7 +790,7 @@ function initMenuApp() {
             dotClass: 'bg-amber-500',
         },
         in_progress: {
-            label: 'Accepted ┬╖ Preparing',
+            label: 'Accepted · Preparing',
             message: 'Your order was accepted and is being prepared in the kitchen.',
             badgeClass: 'bg-blue-100 text-blue-800',
             dotClass: 'bg-blue-500',
@@ -770,6 +836,7 @@ function initMenuApp() {
             list.unshift({
                 order_number: order.order_number,
                 order_type: order.order_type || '',
+                customer_phone: order.customer_phone || '',
                 placed_at: new Date().toLocaleString(),
             });
             window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
@@ -800,7 +867,7 @@ function initMenuApp() {
             headerOrderPill.classList.toggle('inline-flex', Boolean(trackedOrder));
             if (trackedOrder && meta) {
                 if (headerOrderDot) headerOrderDot.className = `h-2 w-2 rounded-full ${meta.dotClass}`;
-                if (headerOrderText) headerOrderText.textContent = `${trackedOrder.order_number} ┬╖ ${meta.label}`;
+                if (headerOrderText) headerOrderText.textContent = `${trackedOrder.order_number} · ${meta.label}`;
             }
         }
 
@@ -816,7 +883,7 @@ function initMenuApp() {
 
             if (numEl) {
                 numEl.textContent = trackedOrder.table_name
-                    ? `${trackedOrder.order_number} ┬╖ Table ${trackedOrder.table_name}`
+                    ? `${trackedOrder.order_number} · Table ${trackedOrder.table_name}`
                     : trackedOrder.order_number;
             }
             if (badgeEl) {
@@ -859,6 +926,8 @@ function initMenuApp() {
             const previousStatus = trackedOrder.status;
             saveTrackedOrder({
                 order_number: data.order_number,
+                order_type: data.order_type || trackedOrder.order_type || '',
+                customer_phone: trackedOrder.customer_phone || '',
                 status: data.status,
                 payment_status: data.payment_status || 'pending',
                 rejection_reason: data.rejection_reason || '',
@@ -987,6 +1056,8 @@ function initMenuApp() {
                     coupon_code: couponCode,
                     customer_phone: customerPhone,
                     items_subtotal: itemsSubtotal,
+                    table_token: tableToken || null,
+                    session_join_code: sessionJoinCodeEl?.value?.trim() || null,
                 }),
             });
 
@@ -1097,7 +1168,7 @@ function initMenuApp() {
                 const details = document.createElement('span');
                 details.className = 'text-xs text-stone-600 dark:text-stone-300';
                 details.textContent =
-                    `${coupon.promotion_name} ┬╖ ${type}`;
+                    `${coupon.promotion_name} · ${type}`;
 
                 const minimum = document.createElement('span');
                 minimum.className = 'text-[11px] text-stone-500 dark:text-stone-400';
@@ -1282,6 +1353,7 @@ function initMenuApp() {
             saveTrackedOrder({
                 order_number: result.order_number,
                 order_type: orderType || '',
+                customer_phone: customerPhone || '',
                 status: result.status || 'pending',
                 payment_status: result.payment_status || 'pending',
                 rejection_reason: result.rejection_reason || '',
@@ -1382,6 +1454,25 @@ function initMenuApp() {
             } else {
                 closeCategoryDropdown();
             }
+            return;
+        }
+
+        if (target.closest('#sort-dropdown-trigger')) {
+            if (sortDropdownPanel && sortDropdownPanel.classList.contains('hidden')) {
+                openSortDropdown();
+            } else {
+                closeSortDropdown();
+            }
+            return;
+        }
+
+        const sortOptionBtn = target.closest('[data-sort-option]');
+        if (sortOptionBtn) {
+            applySortSelection(
+                sortOptionBtn.dataset.sortOption || 'newest',
+                sortOptionBtn.dataset.sortLabel || sortOptionBtn.textContent.trim()
+            );
+            closeSortDropdown();
             return;
         }
 
@@ -1537,9 +1628,12 @@ function initMenuApp() {
     }
 
     document.addEventListener('click', (event) => {
-        if (!categoryDropdown || !(event.target instanceof Node)) return;
-        if (!categoryDropdown.contains(event.target)) {
+        if (!(event.target instanceof Node)) return;
+        if (categoryDropdown && !categoryDropdown.contains(event.target)) {
             closeCategoryDropdown();
+        }
+        if (sortDropdown && !sortDropdown.contains(event.target)) {
+            closeSortDropdown();
         }
     });
 
@@ -1547,11 +1641,13 @@ function initMenuApp() {
         if (event.key !== 'Escape') return;
         closeCartDrawer();
         closeCategoryDropdown();
+        closeSortDropdown();
         closeCategorySidebar();
     });
 
     // Initial render
-    applyCategoryFilter('all');
+    const initialSelectedCategoryBtn = root.querySelector('#category-dropdown-panel [data-category-filter][aria-selected="true"]');
+    applyCategoryFilter(initialSelectedCategoryBtn?.dataset.categoryFilter || 'all');
     renderCart();
     trackedOrder = loadTrackedOrder();
     renderOrderTracker();
