@@ -221,8 +221,8 @@
                                 @foreach ($columns as $key => $label)
                                     <td class="px-5 py-3.5 text-slate-700 dark:text-slate-200">
                                         @if ($resource === 'orders' && $key === 'order_number')
-                                            <div class="space-y-0.5">
-                                                <p class="font-bold tracking-wide text-slate-900 dark:text-white">{{ $record->order_number }}</p>
+                                            <div class="space-y-0.5 whitespace-nowrap">
+                                                <p class="font-mono text-sm font-bold tracking-wide text-slate-900 dark:text-white">{{ $record->order_number }}</p>
                                                 <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ $record->created_at?->format('M j, H:i') }}</p>
                                             </div>
                                         @elseif ($resource === 'orders' && $key === 'items_summary')
@@ -295,24 +295,50 @@
                                                 <span class="inline-flex rounded-full px-2.5 py-0.5 font-semibold {{ $record->payment_status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($record->payment_status === 'rejected_refunded' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') }}">
                                                     {{ $paymentBadgeLabel }}
                                                 </span>
+                                                @if ($record->payment_reference || $record->payment_proof_path)
+                                                    <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">
+                                                        @if ($record->payment_reference)
+                                                            <span class="font-mono">Ref: {{ $record->payment_reference }}</span>
+                                                        @endif
+                                                        @if ($record->payment_reference && $record->payment_proof_path)
+                                                            <span>·</span>
+                                                        @endif
+                                                        @if ($record->payment_proof_path)
+                                                            <a href="{{ asset('storage/' . $record->payment_proof_path) }}" target="_blank" rel="noopener" class="font-semibold text-orange-600 hover:underline dark:text-orange-400">
+                                                                View Slip
+                                                            </a>
+                                                        @endif
+                                                    </div>
+                                                @endif
                                                 @if ($isCashOrder && $record->payment_status === 'verified' && $record->cashCollector)
-                                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                                    <p class="max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400" title="By {{ $record->cashCollector->name }}">
                                                         By {{ $record->cashCollector->name }} ({{ ucfirst($record->cash_collection_point ?? 'counter') }})
                                                     </p>
                                                 @elseif (! $isCashOrder && $record->paymentReviewer)
-                                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                                        Reviewed by {{ $record->paymentReviewer->name }}
+                                                    <p class="max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400" title="Reviewed by {{ $record->paymentReviewer->name }}">
+                                                        By {{ $record->paymentReviewer->name }}
                                                     </p>
                                                 @endif
-                                                @if ($record->payment_reference)
-                                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Ref: {{ $record->payment_reference }}</p>
-                                                @endif
-                                                @if ($record->payment_proof_path)
-                                                    <a href="{{ asset('storage/' . $record->payment_proof_path) }}" target="_blank" rel="noopener" class="inline-block font-semibold text-orange-600 hover:underline dark:text-orange-400">
-                                                        View Slip
-                                                    </a>
-                                                @endif
-                                                @if ($isCashOrder && $record->payment_status === 'pending' && $record->status !== 'cancelled')
+                                                @if (! $isCashOrder && $record->status === 'pending' && $record->payment_status === 'pending')
+                                                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                        <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <input type="hidden" name="action" value="accept">
+                                                            <button type="submit" class="admin-btn-primary px-2.5 py-1 text-[11px] whitespace-nowrap">
+                                                                Verify &amp; Accept
+                                                            </button>
+                                                        </form>
+                                                        <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}" onsubmit="return confirm('Reject this payment and mark for refund?')">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <input type="hidden" name="action" value="reject_refund">
+                                                            <button type="submit" class="admin-btn-danger px-2.5 py-1 text-[11px] whitespace-nowrap">
+                                                                Reject
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                @elseif ($isCashOrder && $record->payment_status === 'pending' && $record->status !== 'cancelled')
                                                     <form method="POST" action="{{ route('admin.orders.collect-cash', $record->id) }}" class="mt-1 flex items-center gap-1">
                                                         @csrf
                                                         @method('PATCH')
@@ -549,34 +575,15 @@
                                                         </div>
                                                     </div>
                                                 </form>
-                                                @if ($record->status === 'pending' && ($record->payment_method ?? 'mmqr') !== 'cash' && $record->payment_status === 'pending')
-                                                    <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <input type="hidden" name="action" value="accept">
-                                                        <button type="submit" class="admin-btn-primary">
-                                                            Verify &amp; Accept
-                                                        </button>
-                                                    </form>
-                                                    <form method="POST" action="{{ route('admin.orders.payment.review', $record->id) }}" onsubmit="return confirm('Reject this payment and mark for refund?')">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <input type="hidden" name="action" value="reject_refund">
-                                                        <button type="submit" class="admin-btn-danger">
-                                                            Reject &amp; Refund
-                                                        </button>
-                                                    </form>
-                                                @elseif ($record->status === 'pending' && $record->payment_status === 'verified')
+                                                @if ($record->status === 'pending' && $record->payment_status === 'verified')
                                                     <form method="POST" action="{{ route('admin.orders.status', $record->id) }}">
                                                         @csrf
                                                         @method('PATCH')
                                                         <input type="hidden" name="status" value="in_progress">
-                                                        <button type="submit" class="admin-btn-primary">
+                                                        <button type="submit" class="admin-btn-primary px-2.5 py-1 text-[11px] whitespace-nowrap">
                                                             Accept
                                                         </button>
                                                     </form>
-                                                @elseif ($record->status === 'pending' && ($record->payment_method ?? 'mmqr') === 'cash')
-                                                    <span class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Collect cash to accept</span>
                                                 @endif
                                             </div>
                                         @elseif ($key === 'stock_quantity')
@@ -622,7 +629,12 @@
                                                 </span>
                                             @endif
                                         @elseif ($key === 'price' || $key === 'subtotal')
-                                            <span class="font-semibold text-slate-900 dark:text-white">{{ number_format((float) $record->{$key}, 0) }} MMK</span>
+                                            <div class="whitespace-nowrap">
+                                                <span class="font-semibold text-slate-900 dark:text-white">{{ number_format((float) $record->{$key}, 0) }} MMK</span>
+                                                @if ($key === 'subtotal' && (float) ($record->tax_amount ?? 0) > 0)
+                                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">incl. {{ number_format((float) $record->tax_amount, 0) }} tax</p>
+                                                @endif
+                                            </div>
                                         @else
                                             {{ $record->{$key} ?? '—' }}
                                         @endif
