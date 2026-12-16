@@ -73,6 +73,7 @@
 
     </div>
 
+    
     <!-- Order Table -->
     <div class="overflow-hidden rounded-2xl">
 
@@ -185,7 +186,7 @@
                                 {{ $order['price'] }}
                             </td>
 
-                            <!-- Status -->
+                            Status
                             <td class="px-4 py-5">
 
                                 <span class="inline-flex items-center gap-2

@@ -196,7 +196,7 @@
                                     class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 dark:border-stone-600 dark:bg-stone-800">
                             </th>
                             @foreach ($columns as $label)
-                                <th scope="col" class="px-5 py-3.5">{{ $label }}</th>
+                                <th scope="col" class="px-5 py-3.5 whitespace-nowrap">{{ $label }}</th>
                             @endforeach
                             <th scope="col" class="px-5 py-3.5 text-right">Actions</th>
                         </tr>
@@ -219,11 +219,16 @@
                                     >
                                 </td>
                                 @foreach ($columns as $key => $label)
-                                    <td class="px-5 py-3.5 text-slate-700 dark:text-slate-200">
+                                    <td class="px-5 py-3.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">
                                         @if ($resource === 'orders' && $key === 'order_number')
                                             <div class="space-y-0.5 whitespace-nowrap">
                                                 <p class="font-mono text-sm font-bold tracking-wide text-slate-900 dark:text-white">{{ $record->order_number }}</p>
-                                                <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ $record->created_at?->format('M j, H:i') }}</p>
+                                                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                                    <svg xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-black dark:text-gray-200">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                                                    </svg>
+                                                    {{ $record->created_at?->format('M j, H:i') }}
+                                                </div>
                                             </div>
                                         @elseif ($resource === 'orders' && $key === 'items_summary')
                                             @php
@@ -231,12 +236,12 @@
                                                 $shownItems = $orderItems->take(2);
                                                 $extraCount = max(0, $orderItems->count() - 2);
                                             @endphp
-                                            <div class="space-y-0.5 text-xs">
+                                            <div class="space-y-1 text-xs">
                                                 @forelse ($shownItems as $orderItem)
                                                     <div>
                                                         <p class="text-slate-700 dark:text-slate-200">
                                                             <span class="font-semibold">{{ $orderItem->quantity }}&times;</span>
-                                                            {{ $orderItem->menu?->name ?? 'Menu item' }}
+                                                            <span class="whitespace-nowrap">{{ $orderItem->menu?->name ?? 'Menu item' }}</span>
                                                         </p>
                                                         @if ($orderItem->notes)
                                                             <p class="text-[11px] font-medium text-amber-700 dark:text-amber-300">
@@ -249,8 +254,9 @@
                                                 @endforelse
                                                 @if ($record->notes)
                                                     <p class="text-[11px] italic text-stone-500 dark:text-stone-400" title="{{ $record->notes }}">
-                                                        Order note: {{ \Illuminate\Support\Str::limit($record->notes, 60) }}
+                                                        <span class="text-black dark:text-gray-200">Order note: </span> <br> {{ \Illuminate\Support\Str::limit($record->notes, 60) }}
                                                     </p>
+                                                    
                                                 @endif
                                                 @if ($extraCount > 0)
                                                     <p class="text-[11px] font-medium text-orange-600 dark:text-orange-400">+{{ $extraCount }} more</p>
@@ -259,8 +265,8 @@
                                         @elseif ($resource === 'orders' && $key === 'order_type')
                                             <div class="space-y-0.5 text-xs">
                                                 @if ($record->order_type === 'delivery')
-                                                    <span class="inline-flex rounded-full bg-purple-50 px-2 py-0.5 font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">Delivery</span>
-                                                    <p class="font-medium text-slate-800 dark:text-slate-100">{{ $record->customer_name ?? 'Guest' }} @if($record->customer_phone)· {{ $record->customer_phone }}@endif</p>
+                                                    <span class="rounded-full bg-purple-50 px-2 py-0.5 font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 w-full block m-auto text-center">Delivery</span>
+                                                    <p class="font-medium text-slate-800 dark:text-slate-100 text-center">{{ $record->customer_name ?? 'Guest' }} @if($record->customer_phone) <br> {{ $record->customer_phone }}@endif</p>
                                                     @if ($record->delivery_area_name)
                                                         <p class="text-[11px] font-semibold text-orange-700 dark:text-orange-300">{{ $record->delivery_area_name }}</p>
                                                     @endif
@@ -268,13 +274,13 @@
                                                         <p class="max-w-[200px] truncate text-slate-500 dark:text-slate-400" title="{{ $record->delivery_address }}">{{ $record->delivery_address }}</p>
                                                     @endif
                                                 @elseif ($record->order_type === 'pickup')
-                                                    <span class="inline-flex rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">Pickup</span>
+                                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 w-full block m-auto text-center">Pickup</span>
                                                     @if ($record->customer_name || $record->customer_phone)
-                                                        <p class="font-medium text-slate-800 dark:text-slate-100">{{ $record->customer_name ?? 'Walk-in' }} @if($record->customer_phone)· {{ $record->customer_phone }}@endif</p>
+                                                        <p class="font-medium text-slate-800 dark:text-slate-100 text-center">{{ $record->customer_name ?? 'Walk-in' }} @if($record->customer_phone) <br> {{ $record->customer_phone }}@endif</p>
                                                     @endif
                                                 @else
-                                                    <span class="inline-flex rounded-full bg-orange-50 px-2 py-0.5 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">Dine-in</span>
-                                                    <p class="font-medium text-slate-800 dark:text-slate-100">{{ $record->table?->name ? 'Table ' . $record->table->name : 'Walk-in' }}</p>
+                                                    <span class="rounded-full bg-orange-50 px-2 py-0.5 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 w-full block m-auto text-center">Dine-in</span>
+                                                    <p class="font-medium text-slate-800 dark:text-slate-100 text-center">{{ $record->table?->name ? 'Table ' . $record->table->name : 'Walk-in' }}</p>
                                                     @if ($record->session)
                                                         <p class="text-[11px] text-slate-500 dark:text-slate-400">
                                                             Session #{{ $record->session->id }} · Code {{ $record->session->join_code }}
@@ -292,19 +298,19 @@
                                                             ? 'Rejected & Refunded'
                                                             : ($isCashOrder ? 'Unpaid (Cash)' : 'Pending Review'));
                                                 @endphp
-                                                <span class="inline-flex rounded-full px-2.5 py-0.5 font-semibold {{ $record->payment_status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($record->payment_status === 'rejected_refunded' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') }}">
+                                                <span class="rounded-full px-2.5 py-0.5 font-semibold block m-auto w-full text-center {{ $record->payment_status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($record->payment_status === 'rejected_refunded' ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') }}">
                                                     {{ $paymentBadgeLabel }}
                                                 </span>
                                                 @if ($record->payment_reference || $record->payment_proof_path)
                                                     <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">
                                                         @if ($record->payment_reference)
-                                                            <span class="font-mono">Ref: {{ $record->payment_reference }}</span>
+                                                            <span class="font-mono w-32 text-center">Ref: {{ $record->payment_reference }}</span>
                                                         @endif
                                                         @if ($record->payment_reference && $record->payment_proof_path)
-                                                            <span>·</span>
+                                                            <span></span>
                                                         @endif
                                                         @if ($record->payment_proof_path)
-                                                            <a href="{{ asset('storage/' . $record->payment_proof_path) }}" target="_blank" rel="noopener" class="font-semibold text-orange-600 hover:underline dark:text-orange-400">
+                                                            <a href="{{ asset('storage/' . $record->payment_proof_path) }}" target="_blank" rel="noopener" class="font-semibold text-orange-600 hover:underline dark:text-orange-400 w-32 text-center">
                                                                 View Slip
                                                             </a>
                                                         @endif
@@ -315,7 +321,7 @@
                                                         By {{ $record->cashCollector->name }} ({{ ucfirst($record->cash_collection_point ?? 'counter') }})
                                                     </p>
                                                 @elseif (! $isCashOrder && $record->paymentReviewer)
-                                                    <p class="max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400" title="Reviewed by {{ $record->paymentReviewer->name }}">
+                                                    <p class="max-w-[180px] truncate text-[11px] text-black dark:text-white text-center" title="Reviewed by {{ $record->paymentReviewer->name }}">
                                                         By {{ $record->paymentReviewer->name }}
                                                     </p>
                                                 @endif
@@ -325,7 +331,7 @@
                                                             @csrf
                                                             @method('PATCH')
                                                             <input type="hidden" name="action" value="accept">
-                                                            <button type="submit" class="admin-btn-primary px-2.5 py-1 text-[11px] whitespace-nowrap">
+                                                            <button type="submit" class="admin-btn-primary px-2.5 py-1 text-[11px] w-32">
                                                                 Verify &amp; Accept
                                                             </button>
                                                         </form>
@@ -333,7 +339,7 @@
                                                             @csrf
                                                             @method('PATCH')
                                                             <input type="hidden" name="action" value="reject_refund">
-                                                            <button type="submit" class="admin-btn-danger px-2.5 py-1 text-[11px] whitespace-nowrap">
+                                                            <button type="submit" class="admin-btn-danger px-2.5 py-1 text-[11px] w-32">
                                                                 Reject
                                                             </button>
                                                         </form>
@@ -548,7 +554,7 @@
                                                             aria-haspopup="listbox"
                                                             aria-expanded="false"
                                                             data-orange-select-trigger
-                                                            class="inline-flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none transition hover:border-orange-300 focus:ring-2 focus:ring-orange-500/20 {{ $orderStatusClass }}"
+                                                            class="inline-flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 w-32 text-xs font-semibold outline-none transition hover:border-orange-300 focus:ring-2 focus:ring-orange-500/20 {{ $orderStatusClass }}"
                                                         >
                                                             <span>{{ $orderStatusOptions[$record->status] ?? ucfirst(str_replace('_', ' ', (string) $record->status)) }}</span>
                                                             <svg class="h-3.5 w-3.5 shrink-0 opacity-75 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -580,7 +586,7 @@
                                                         @csrf
                                                         @method('PATCH')
                                                         <input type="hidden" name="status" value="in_progress">
-                                                        <button type="submit" class="admin-btn-primary px-2.5 py-1 text-[11px] whitespace-nowrap">
+                                                        <button type="submit" class="admin-btn-primary text-[11px] w-32 justify-center">
                                                             Accept
                                                         </button>
                                                     </form>

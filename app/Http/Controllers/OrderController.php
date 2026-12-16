@@ -98,7 +98,7 @@ class OrderController extends Controller
         $title = 'Order';
         $columns = [
             'order_number' => 'Order',
-            'order_type' => 'Customer / Table',
+            'order_type' => 'Customer Table',
             'items_summary' => 'Items',
             'payment_status' => 'Payment',
             'status' => 'Status',
